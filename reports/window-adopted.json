@@ -3797,8 +3797,11 @@
       "registered_at": "2026-10-20T01:07:56.501Z",
       "baseline_total_collected": 0,
       "new_per_request": 23,
-      "status": "adopted",
-      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql"
+      "status": "demoted",
+      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql",
+      "demoted_at": "2026-12-01T11:01:36.965Z",
+      "reason": "demoted",
+      "l4": "확인 불가 — 타깃별 요청 수 칸 없음(review_targets), 신규 글 수(total_collected 증가)로 대체"
     },
     {
       "id": "dfb70ea6-41a2-4584-8a22-f8f1119f14c7",
@@ -3836,8 +3839,9 @@
       "registered_at": "2026-10-20T01:07:56.501Z",
       "baseline_total_collected": 0,
       "new_per_request": 20,
-      "status": "adopted",
-      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql",
+      "evaluated_at": "2026-12-01T11:01:36.965Z"
     },
     {
       "id": "609f863b-16a6-49eb-9e67-06ba5a9ee176",
@@ -3849,8 +3853,9 @@
       "registered_at": "2026-10-20T01:07:56.501Z",
       "baseline_total_collected": 0,
       "new_per_request": 19,
-      "status": "adopted",
-      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql",
+      "evaluated_at": "2026-12-01T11:01:36.965Z"
     },
     {
       "id": "f429f02b-8cd9-412c-b0a5-9aef1c7d65cf",
@@ -3901,8 +3906,11 @@
       "registered_at": "2026-10-20T01:07:56.501Z",
       "baseline_total_collected": 0,
       "new_per_request": 17,
-      "status": "adopted",
-      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql"
+      "status": "demoted",
+      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql",
+      "demoted_at": "2026-12-01T11:01:36.965Z",
+      "reason": "demoted",
+      "l4": "확인 불가 — 타깃별 요청 수 칸 없음(review_targets), 신규 글 수(total_collected 증가)로 대체"
     },
     {
       "id": "64f37a15-2d9e-4614-8716-024dfaa2d629",
@@ -3914,8 +3922,11 @@
       "registered_at": "2026-10-20T01:07:56.501Z",
       "baseline_total_collected": 0,
       "new_per_request": 16,
-      "status": "adopted",
-      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql"
+      "status": "demoted",
+      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql",
+      "demoted_at": "2026-12-01T11:01:36.965Z",
+      "reason": "demoted",
+      "l4": "확인 불가 — 타깃별 요청 수 칸 없음(review_targets), 신규 글 수(total_collected 증가)로 대체"
     },
     {
       "id": "7ca77997-f03b-4c35-a7eb-926d59d186d6",
@@ -3966,8 +3977,11 @@
       "registered_at": "2026-10-20T01:07:56.501Z",
       "baseline_total_collected": 0,
       "new_per_request": 15,
-      "status": "adopted",
-      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql"
+      "status": "demoted",
+      "rollback": "reports/2026-10-20/window-discovery-rollback-20261020T010756.sql",
+      "demoted_at": "2026-12-01T11:01:36.965Z",
+      "reason": "demoted",
+      "l4": "확인 불가 — 타깃별 요청 수 칸 없음(review_targets), 신규 글 수(total_collected 증가)로 대체"
     },
     {
       "id": "526db6a3-ff15-4a18-97b3-47d8c3b40239",

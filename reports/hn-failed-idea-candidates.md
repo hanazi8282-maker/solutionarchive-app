@@ -543,3 +543,15 @@
 - 작성일: 2026-11-25
 
 > And then it rains down on Earth and causes quite a bit of catastrophic damage. Much of late 20th century science fiction focused on this aspect specifically because it was the most likely, most tangible, and nearest in time. The basis of the fiction in that science fiction wasn't about how feasible the ionosphere cracking, ozone dissipation, or debris showers were. Because physics and chemistry are essentially immutable everyone already knew. The fiction came in how people dealt with it afterwar…
+
+## HN 50718903
+
+- 판정: (미검토)
+- 매칭: `pivoted away from`
+- 원본: https://news.ycombinator.com/item?id=50718903
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-02 UTC)
+- 스레드: C++ needs to catch up
+- 작성자: lenkite
+- 작성일: 2026-12-01
+
+> C++ officially does not have a documented ABI. The ISO C++ standard intentionally omits an Application Binary Interface (ABI), leaving binary-level rules entirely to compiler vendors and operating systems. A massive PITA, because so many wonderful papers are rejected or take years (even decades!) because of "will break ABI" - leaving their authors in tears as their work of years go up in smoke. But, what ABI precisely ? There is nothing a consumer can truly depend on since it is never truly defi…

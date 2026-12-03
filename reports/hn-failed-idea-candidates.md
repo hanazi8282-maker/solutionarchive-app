@@ -555,3 +555,27 @@
 - 작성일: 2026-12-01
 
 > C++ officially does not have a documented ABI. The ISO C++ standard intentionally omits an Application Binary Interface (ABI), leaving binary-level rules entirely to compiler vendors and operating systems. A massive PITA, because so many wonderful papers are rejected or take years (even decades!) because of "will break ABI" - leaving their authors in tears as their work of years go up in smoke. But, what ABI precisely ? There is nothing a consumer can truly depend on since it is never truly defi…
+
+## HN 50731398
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=50731398
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-03 UTC)
+- 스레드: GameMaker adopts Godot's AI policy, hoping to establish consistency
+- 작성자: andai
+- 작성일: 2026-12-02
+
+> > If I could leave one tiny tidbit of value for young people today, it's this: we need you. Yeah, the age pyramid inverted. Most of them cannot hear you, because we failed to bring them into existence. This puts unreasonable pressure on the young people that do exist. We are filling the gap with immigrants, and soon we will fill it with robots.
+
+## HN 50730003
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=50730003
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-03 UTC)
+- 스레드: Objections to "AI"
+- 작성자: mrweasel
+- 작성일: 2026-12-02
+
+> > AI is here, it's inevitable, it's here to stay. Agreed, so let's work towards implementing it in the least socially destructive way possible. We failed to do so with social media and smart phone, there's no reason to fail again. It's hard debating this with AI fans, because it feels like they won't even entertain the idea that some AI use cases are going to be harmful. No, better to go full throttle and if society or individuals are harms, well fuck them for being in the way of the machine god…

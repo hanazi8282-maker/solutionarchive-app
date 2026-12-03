@@ -165,7 +165,7 @@ export function describeFailure(e: unknown): string {
  * 실패(exit≠0·timeout·is_error)는 ClaudeCliError 로 던진다 — ProviderHttpError 가 아니라 callWithRetry 가 재시도하지 않고 곧장 올린다
  * (사용량 한도를 4번 두드리지 않는다).
  */
-async function callClaudeCli(systemPrompt: string, userPrompt: string): Promise<{ text: string; model: string; costUsd: number | null; cacheReadTokens: number | null }> {
+async function callClaudeCli(systemPrompt: string, userPrompt: string, childEnv?: Record<string, string | undefined>): Promise<{ text: string; model: string; costUsd: number | null; cacheReadTokens: number | null }> {
   // 하드 캡은 **호출 시작 전에만** 본다 — 돌고 있는 호출을 죽이지 않는다. 추정 불가(null)는 여기서 막지 않는다(소프트 캡이 단위 경계에서 막는다).
   if (cliHardCapUsd != null) {
     const spent = spendForCap(cliTally, cliFallbackUsd)
@@ -185,7 +185,7 @@ async function callClaudeCli(systemPrompt: string, userPrompt: string): Promise<
       '--model', process.env.CLAUDE_CLI_MODEL || CLAUDE_CLI_DEFAULT_MODEL,
     ],
     // 판정(짧은 출력)은 3분이면 넉넉하지만 6천 자 고쳐쓰기는 몇 분 걸린다 — 호출부가 env 로 늘린다(column-review.yml 900s).
-    { timeoutMs: Number(process.env.LLM_CLAUDE_CLI_TIMEOUT_MS) > 0 ? Number(process.env.LLM_CLAUDE_CLI_TIMEOUT_MS) : 180_000, input: `${systemPrompt}\n\n---\n\n${userPrompt}` },
+    { timeoutMs: Number(process.env.LLM_CLAUDE_CLI_TIMEOUT_MS) > 0 ? Number(process.env.LLM_CLAUDE_CLI_TIMEOUT_MS) : 180_000, input: `${systemPrompt}\n\n---\n\n${userPrompt}`, env: childEnv },
   )
   let env: Record<string, unknown> | null = null
   try {
@@ -444,6 +444,8 @@ export async function callLlmWithModel(
   systemPrompt: string,
   userPrompt: string,
   label = 'llm',
+  /** claude-cli 전용. 주면 자식 env 를 이 맵(+PATH 등 고정값)으로 제한한다 — 부모의 ANTHROPIC_API_KEY 가 있으면 CLI 가 구독 대신 그 키를 쓴다. */
+  cliEnv?: Record<string, string | undefined>,
 ): Promise<LlmCall> {
   if (provider === 'mock') {
     // 지연 없이 즉시 반환한다. 실제 호출을 흉내낼 이유가 없다.
@@ -460,7 +462,7 @@ export async function callLlmWithModel(
     const text = await callWithRetry(
       label,
       CLAUDE_CLI_LABEL,
-      async () => { const r = await callClaudeCli(systemPrompt, userPrompt); model = r.model; costUsd = r.costUsd; cacheReadTokens = r.cacheReadTokens; return r.text },
+      async () => { const r = await callClaudeCli(systemPrompt, userPrompt, cliEnv); model = r.model; costUsd = r.costUsd; cacheReadTokens = r.cacheReadTokens; return r.text },
       UNMETERED,
     )
     console.log(`[analysis/llm] ${label} provider=claude-cli model=${model}`)

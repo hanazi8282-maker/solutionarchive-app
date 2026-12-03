@@ -42,4 +42,22 @@ assert.ok(at('await requireConsultUser()') < at('await req.json()'))
 assert.ok(at('await questionsLastHour(owner)') < at('await addMessage('))
 assert.ok(at('await questionsLastHour(owner)') < at('await askTurn('))
 
+// LLM 경로 우선순위 — 기본은 그대로, oauth 는 API 키가 있어도 구독만(폴백 없음).
+const { activePath, consultLlm, llmFailureCause } = await import('../lib/consult/llm.ts')
+const env = (o) => { for (const k of ['CONSULT_LLM', 'CONSULT_LLM_PREFER', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']) delete process.env[k]; Object.assign(process.env, o) }
+env({ ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'y' }); assert.equal(activePath(), 'anthropic')
+env({ ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'y', CONSULT_LLM_PREFER: 'api' }); assert.equal(activePath(), 'anthropic')
+env({ ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'y', CONSULT_LLM_PREFER: 'oauth' }); assert.equal(activePath(), 'claude-cli')
+env({ CONSULT_LLM: 'mock', CONSULT_LLM_PREFER: 'oauth' }); assert.equal(activePath(), 'mock')
+env({}); assert.equal(activePath(), 'mock')
+env({ ANTHROPIC_API_KEY: 'x', CONSULT_LLM_PREFER: 'oauth' })
+await assert.rejects(consultLlm({ purpose: 'chat', tag: 'sonnet', system: 's', user: 'u' }), /CLAUDE_CODE_OAUTH_TOKEN/)
+const { buildChildEnv } = await import('../lib/insight/claude-cli.ts')
+const child = buildChildEnv({ PATH: '/bin', ANTHROPIC_API_KEY: 'x', SUPABASE_SERVICE_ROLE_KEY: 'z' }, { CLAUDE_CODE_OAUTH_TOKEN: 'y' })
+assert.ok(!('ANTHROPIC_API_KEY' in child) && !('SUPABASE_SERVICE_ROLE_KEY' in child) && child.CLAUDE_CODE_OAUTH_TOKEN === 'y')
+assert.equal(llmFailureCause('400 Your credit balance is too low'), 'credit')
+assert.equal(llmFailureCause('claude -p 실패 (exit 1) authentication_error'), 'token')
+assert.equal(llmFailureCause("You've hit your weekly limit"), 'quota')
+assert.equal(llmFailureCause('tarball 다운로드 실패: 503'), 'unavailable')
+
 console.log('ask-selftest ok')

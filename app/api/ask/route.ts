@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
           send({ type: 'done', evidence: r.evidence })
         } catch (e) {
           console.error('[ask] turn failed:', e instanceof Error ? e.message : e)
-          send({ type: 'error', error: '답을 만들지 못했습니다. 잠시 뒤 다시 시도해 주십시오.' })
+          send({ type: 'error', error: '지금 답변을 만들 수 없습니다. 잠시 후 다시 시도해 주세요.' })
         } finally {
           inFlight.delete(owner)
           try { c.close() } catch { /* 이미 닫힘 */ }

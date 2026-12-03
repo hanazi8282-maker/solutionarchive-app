@@ -46,6 +46,7 @@ const COVERED = [
   { dir: join(ROOT, 'app', 'signals'), deep: true },
   { dir: join(ROOT, 'app', 'onboarding'), deep: true },
   { dir: join(ROOT, 'app', 'login'), deep: true },
+  { dir: join(ROOT, 'app', 'ask'), deep: true },
 ]
 /** `.sa-v2` 스코프를 둘러야 하는 내부 page.tsx (ROOT/app 기준). `cases/report` 는 B7(2026-09-30)부터 `PubShell` 공개 화면이라 뺐다. */
 const M2_PAGES = ['agents', 'discovery', 'dashboard', 'columns', join('cases', 'grade'), 'analyze', join('analyze', 'new'),

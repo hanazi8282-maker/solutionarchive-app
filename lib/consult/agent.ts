@@ -27,7 +27,7 @@ ${UNTRUSTED_INPUT_NOTICE}
 }
 
 let viabilityRulesCache: ViabilityRules | null = null
-function loadViabilityRules(): ViabilityRules {
+export function loadViabilityRules(): ViabilityRules {
   if (!viabilityRulesCache) viabilityRulesCache = JSON.parse(readFileSync(new URL('../../config/viability_rules_v1.json', import.meta.url), 'utf8'))
   return viabilityRulesCache as ViabilityRules
 }

@@ -4838,8 +4838,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-04T11:09:06.099Z"
     },
     {
       "id": "a4f70f65-e5c0-4f0d-921b-1543acde9f9b",
@@ -5214,8 +5215,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 16,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-04T11:09:06.099Z"
     },
     {
       "id": "8fcc2101-74b6-4a4a-92a7-191db4c9b017",
@@ -5227,8 +5229,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 16,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-04T11:09:06.099Z"
     },
     {
       "id": "a38e1ef4-cf11-482e-9793-a20fe608382a",
@@ -5240,8 +5243,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 13,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-04T11:09:06.099Z"
     },
     {
       "id": "3ff1a17b-e3c4-4e37-91db-e928aeb3b4a0",
@@ -5282,8 +5286,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 10,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-04T11:09:06.099Z"
     },
     {
       "id": "49a3914e-2377-400c-9177-e15873b916a4",
@@ -5295,8 +5300,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 10,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-04T11:09:06.099Z"
     },
     {
       "source_key": "appstore",
@@ -7781,6 +7787,61 @@
       "status": "pending",
       "reason": "gate_blocked",
       "pending_since": "2026-12-03T21:39:23.793Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:686449807",
+      "label": "marketing_automation:au|Telegram Messenger",
+      "anchor_ref": "us:686449807",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-04T11:09:06.099Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ie:686449807",
+      "label": "marketing_automation:ie|Telegram Messenger",
+      "anchor_ref": "us:686449807",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-04T11:09:06.099Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "za:686449807",
+      "label": "marketing_automation:za|Telegram Messenger",
+      "anchor_ref": "us:686449807",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-04T11:09:06.099Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:978516833",
+      "label": "payments_billing_accounting:ca|Stripe Dashboard",
+      "anchor_ref": "jp:978516833",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-04T11:09:06.099Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "za:471713959",
+      "label": "payments_billing_accounting:za|Expensify",
+      "anchor_ref": "hk:471713959",
+      "sort": "mostRecent",
+      "new_per_request": 31,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-04T11:09:06.099Z"
     }
   ]
 }

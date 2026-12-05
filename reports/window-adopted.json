@@ -4948,8 +4948,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "8aca9640-1423-4cc7-a0a1-cfe36d8b9ca2",
@@ -4990,8 +4991,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "48a707d6-53fc-44e4-99af-8f698c7a29f6",
@@ -5003,8 +5005,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "388148e3-5e44-4e35-98aa-c8b97f5b93bb",
@@ -5030,8 +5033,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "a61c96e4-9c92-40ab-a955-4109efb465b6",
@@ -5043,8 +5047,11 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "demoted",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "demoted_at": "2026-12-05T03:44:12.690Z",
+      "reason": "demoted",
+      "l4": "확인 불가 — 타깃별 요청 수 칸 없음(review_targets), 신규 글 수(total_collected 증가)로 대체"
     },
     {
       "id": "6c295c44-0697-4a1c-917d-796339a8622a",
@@ -5070,8 +5077,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "bdd1dce0-d59e-49ba-ada8-adeea4272ac9",
@@ -5099,8 +5107,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "2a6d43c9-b474-4663-a3fc-1e4cd0a5923c",
@@ -5112,8 +5121,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 40,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "d487cb94-643b-42a6-b1cc-f8594e3edee8",
@@ -5173,8 +5183,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 25,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "551d564d-435b-436a-ba6c-2c5902a934e3",
@@ -5202,8 +5213,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 18,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "be293f89-9e7c-4327-82e7-c6e30a8d28a0",
@@ -5273,8 +5285,9 @@
       "registered_at": "2026-10-22T00:45:49.066Z",
       "baseline_total_collected": 0,
       "new_per_request": 11,
-      "status": "adopted",
-      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-22/window-discovery-rollback-20261022T004549.sql",
+      "evaluated_at": "2026-12-05T03:44:12.690Z"
     },
     {
       "id": "0a2863aa-9463-448b-bb32-318dfab88b6e",
@@ -7842,6 +7855,391 @@
       "status": "pending",
       "reason": "blocked",
       "pending_since": "2026-12-04T11:09:06.099Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:6447046075",
+      "label": "marketing_automation:gb|Email for Hotmail & Outlook",
+      "anchor_ref": "kr:6447046075",
+      "sort": "mostRecent",
+      "new_per_request": 19,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:6447046075",
+      "label": "marketing_automation:ca|Email for Hotmail & Outlook",
+      "anchor_ref": "kr:6447046075",
+      "sort": "mostRecent",
+      "new_per_request": 14,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:6447046075",
+      "label": "marketing_automation:au|Email for Hotmail & Outlook",
+      "anchor_ref": "kr:6447046075",
+      "sort": "mostRecent",
+      "new_per_request": 9,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:441880705",
+      "label": "payments_billing_accounting:gb|xero",
+      "anchor_ref": "tw:441880705",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:441880705",
+      "label": "payments_billing_accounting:ca|xero",
+      "anchor_ref": "tw:441880705",
+      "sort": "mostRecent",
+      "new_per_request": 27,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:441880705",
+      "label": "payments_billing_accounting:au|xero",
+      "anchor_ref": "tw:441880705",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "sg:441880705",
+      "label": "payments_billing_accounting:sg|xero",
+      "anchor_ref": "tw:441880705",
+      "sort": "mostRecent",
+      "new_per_request": 12,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ie:441880705",
+      "label": "payments_billing_accounting:ie|xero",
+      "anchor_ref": "tw:441880705",
+      "sort": "mostRecent",
+      "new_per_request": 10,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "nz:441880705",
+      "label": "payments_billing_accounting:nz|xero",
+      "anchor_ref": "tw:441880705",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "za:441880705",
+      "label": "payments_billing_accounting:za|xero",
+      "anchor_ref": "tw:441880705",
+      "sort": "mostRecent",
+      "new_per_request": 16,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:584606479",
+      "label": "payments_billing_accounting:gb|quickbooks",
+      "anchor_ref": "jp:584606479",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:584606479",
+      "label": "payments_billing_accounting:ca|quickbooks",
+      "anchor_ref": "jp:584606479",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:584606479",
+      "label": "payments_billing_accounting:au|quickbooks",
+      "anchor_ref": "jp:584606479",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "sg:584606479",
+      "label": "payments_billing_accounting:sg|quickbooks",
+      "anchor_ref": "jp:584606479",
+      "sort": "mostRecent",
+      "new_per_request": 38,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ie:584606479",
+      "label": "payments_billing_accounting:ie|quickbooks",
+      "anchor_ref": "jp:584606479",
+      "sort": "mostRecent",
+      "new_per_request": 21,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "nz:584606479",
+      "label": "payments_billing_accounting:nz|quickbooks",
+      "anchor_ref": "jp:584606479",
+      "sort": "mostRecent",
+      "new_per_request": 6,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "za:584606479",
+      "label": "payments_billing_accounting:za|quickbooks",
+      "anchor_ref": "jp:584606479",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:1023050786",
+      "label": "booking_scheduling_forms:gb|Square Appointments: Scheduler",
+      "anchor_ref": "kr:1023050786",
+      "sort": "mostRecent",
+      "new_per_request": 49,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:1023050786",
+      "label": "booking_scheduling_forms:ca|Square Appointments: Scheduler",
+      "anchor_ref": "kr:1023050786",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:1023050786",
+      "label": "booking_scheduling_forms:au|Square Appointments: Scheduler",
+      "anchor_ref": "kr:1023050786",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ie:1023050786",
+      "label": "booking_scheduling_forms:ie|Square Appointments: Scheduler",
+      "anchor_ref": "kr:1023050786",
+      "sort": "mostRecent",
+      "new_per_request": 5,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:881629660",
+      "label": "payments_billing_accounting:ca|Wave: Small Business Software",
+      "anchor_ref": "kr:881629660",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:871544379",
+      "label": "booking_scheduling_forms:gb|Homebase: Employee Scheduling",
+      "anchor_ref": "kr:871544379",
+      "sort": "mostRecent",
+      "new_per_request": 30,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:871544379",
+      "label": "booking_scheduling_forms:ca|Homebase: Employee Scheduling",
+      "anchor_ref": "kr:871544379",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:871544379",
+      "label": "booking_scheduling_forms:au|Homebase: Employee Scheduling",
+      "anchor_ref": "kr:871544379",
+      "sort": "mostRecent",
+      "new_per_request": 12,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:1251406049",
+      "label": "marketing_automation:gb|Apphi: Social Media Scheduler",
+      "anchor_ref": "kr:1251406049",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:1251406049",
+      "label": "marketing_automation:ca|Apphi: Social Media Scheduler",
+      "anchor_ref": "kr:1251406049",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:1251406049",
+      "label": "marketing_automation:au|Apphi: Social Media Scheduler",
+      "anchor_ref": "kr:1251406049",
+      "sort": "mostRecent",
+      "new_per_request": 32,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "nz:1251406049",
+      "label": "marketing_automation:nz|Apphi: Social Media Scheduler",
+      "anchor_ref": "kr:1251406049",
+      "sort": "mostRecent",
+      "new_per_request": 5,
+      "status": "pending",
+      "reason": "gate_blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:418917158",
+      "label": "booking_scheduling_forms:gb|GoCanvas - Business Forms",
+      "anchor_ref": "us:418917158",
+      "sort": "mostRecent",
+      "new_per_request": 26,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:418917158",
+      "label": "booking_scheduling_forms:ca|GoCanvas - Business Forms",
+      "anchor_ref": "us:418917158",
+      "sort": "mostRecent",
+      "new_per_request": 11,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:418917158",
+      "label": "booking_scheduling_forms:au|GoCanvas - Business Forms",
+      "anchor_ref": "us:418917158",
+      "sort": "mostRecent",
+      "new_per_request": 20,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:1053148887",
+      "label": "payments_billing_accounting:gb|PayPal Business",
+      "anchor_ref": "tw:1053148887",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:1053148887",
+      "label": "payments_billing_accounting:ca|PayPal Business",
+      "anchor_ref": "tw:1053148887",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:1053148887",
+      "label": "payments_billing_accounting:au|PayPal Business",
+      "anchor_ref": "tw:1053148887",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-05T03:44:12.690Z"
     }
   ]
 }

@@ -303,5 +303,6 @@ if (isMain()) {
   }
   if (v['refresh-token']) process.exit(await refreshTokenCli({ envFile }))
   const r = await runQueue({ queueDir: v.queue || process.env.INSTAGRAM_QUEUE_DIR || DEFAULT_QUEUE, dryRun: v['dry-run'] === true, once: v.once === true })
-  process.exit(r.code)
+  // process.exit 는 Windows 에서 열린 핸들이 있으면 libuv assertion(exit 9)으로 죽는다 — 코드만 정해 두고 이벤트 루프가 스스로 끝나게 한다.
+  process.exitCode = r.code
 }

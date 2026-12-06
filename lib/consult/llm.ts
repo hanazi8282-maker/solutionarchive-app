@@ -22,13 +22,16 @@ export type ConsultLlmOpts = {
   maxTokens?: number
   /** 테스트용 강제 mock 응답(있으면 호출 없이 이 텍스트를 돌려주고 mock 으로 기록). */
   mockText?: string
+  /** 'ask' 면 ASK_LLM_PREFER 도 본다 — /ask 만 구독 경로로 보내고 기존 컨설팅 채팅은 그대로 둔다. */
+  scope?: 'ask'
 }
 
-const preferOauth = () => (process.env.CONSULT_LLM_PREFER ?? '').trim().toLowerCase() === 'oauth'
+const isOauth = (v: string | undefined) => (v ?? '').trim().toLowerCase() === 'oauth'
+const preferOauth = (scope?: 'ask') => isOauth(process.env.CONSULT_LLM_PREFER) || (scope === 'ask' && isOauth(process.env.ASK_LLM_PREFER))
 
-export function activePath(): 'anthropic' | 'claude-cli' | 'mock' {
+export function activePath(scope?: 'ask'): 'anthropic' | 'claude-cli' | 'mock' {
   if ((process.env.CONSULT_LLM ?? '').toLowerCase() === 'mock') return 'mock'
-  if (preferOauth()) return 'claude-cli' // 토큰이 없어도 여기 — consultLlm 이 오류를 낸다(API·mock 폴백 없음)
+  if (preferOauth(scope)) return 'claude-cli' // 토큰이 없어도 여기 — consultLlm 이 오류를 낸다(API·mock 폴백 없음)
   if (process.env.ANTHROPIC_API_KEY) return 'anthropic'
   if (process.env.CLAUDE_CODE_OAUTH_TOKEN) return 'claude-cli'
   return 'mock'
@@ -49,13 +52,13 @@ export async function consultLlm(o: ConsultLlmOpts): Promise<{ text: string; mod
   try {
     return await callAndRecord(o)
   } catch (e) {
-    console.error(`[consult/llm] failed cause=${llmFailureCause(e instanceof Error ? e.message : String(e))} path=${activePath()} purpose=${o.purpose}`)
+    console.error(`[consult/llm] failed cause=${llmFailureCause(e instanceof Error ? e.message : String(e))} path=${activePath(o.scope)} purpose=${o.purpose}`)
     throw e
   }
 }
 
 async function callAndRecord(o: ConsultLlmOpts): Promise<{ text: string; model: string; costUsd: number; path: string }> {
-  const path = o.mockText !== undefined ? 'mock' : activePath()
+  const path = o.mockText !== undefined ? 'mock' : activePath(o.scope)
   let text = ''
   let model = 'mock'
   let inTok = approxTokens(o.system + o.user)
@@ -75,9 +78,9 @@ async function callAndRecord(o: ConsultLlmOpts): Promise<{ text: string; model: 
     outTok = msg.usage.output_tokens
   } else if (path === 'claude-cli') {
     const token = process.env.CLAUDE_CODE_OAUTH_TOKEN
-    if (preferOauth() && !token) throw new Error('CLAUDE_CODE_OAUTH_TOKEN 이 없습니다 (CONSULT_LLM_PREFER=oauth, API 키로 폴백하지 않음)')
+    if (preferOauth(o.scope) && !token) throw new Error('CLAUDE_CODE_OAUTH_TOKEN 이 없습니다 (CONSULT_LLM_PREFER=oauth, API 키로 폴백하지 않음)')
     // oauth 우선이면 자식에게 구독 토큰만 넘긴다 — ANTHROPIC_API_KEY 가 섞이면 CLI 가 그 키로 과금한다. DB 키도 안 넘어간다.
-    const r = await callLlmWithModel('claude-cli' satisfies LlmProvider, o.system, o.user, `consult:${o.purpose}`, preferOauth() ? { CLAUDE_CODE_OAUTH_TOKEN: token } : undefined)
+    const r = await callLlmWithModel('claude-cli' satisfies LlmProvider, o.system, o.user, `consult:${o.purpose}`, preferOauth(o.scope) ? { CLAUDE_CODE_OAUTH_TOKEN: token } : undefined)
     text = r.text
     model = r.model
     outTok = approxTokens(text)

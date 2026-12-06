@@ -44,10 +44,11 @@ assert.ok(at('await questionsLastHour(owner)') < at('await askTurn('))
 
 // LLM 경로 우선순위 — 기본은 그대로, oauth 는 API 키가 있어도 구독만(폴백 없음).
 const { activePath, consultLlm, llmFailureCause } = await import('../lib/consult/llm.ts')
-const env = (o) => { for (const k of ['CONSULT_LLM', 'CONSULT_LLM_PREFER', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']) delete process.env[k]; Object.assign(process.env, o) }
+const env = (o) => { for (const k of ['CONSULT_LLM', 'CONSULT_LLM_PREFER', 'ASK_LLM_PREFER', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']) delete process.env[k]; Object.assign(process.env, o) }
 env({ ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'y' }); assert.equal(activePath(), 'anthropic')
 env({ ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'y', CONSULT_LLM_PREFER: 'api' }); assert.equal(activePath(), 'anthropic')
 env({ ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'y', CONSULT_LLM_PREFER: 'oauth' }); assert.equal(activePath(), 'claude-cli')
+env({ ANTHROPIC_API_KEY: 'x', ASK_LLM_PREFER: 'oauth' }); assert.equal(activePath('ask'), 'claude-cli'); assert.equal(activePath(), 'anthropic') // /ask 만 분리
 env({ CONSULT_LLM: 'mock', CONSULT_LLM_PREFER: 'oauth' }); assert.equal(activePath(), 'mock')
 env({}); assert.equal(activePath(), 'mock')
 env({ ANTHROPIC_API_KEY: 'x', CONSULT_LLM_PREFER: 'oauth' })

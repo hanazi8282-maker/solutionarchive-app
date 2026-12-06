@@ -74,5 +74,6 @@ assert.deepEqual(fx({}), { ok: false })
 // 에이전트 배선: 보정 실패는 조회 실패가 아니라 근거 없음으로 간다.
 const agentSrc = readFileSync(new URL('../lib/ask/agent.ts', import.meta.url), 'utf8')
 assert.ok(agentSrc.includes('fixCaseArgs(s.args)') && agentSrc.includes('CASE_ARGS_HINT'))
+assert.ok(agentSrc.includes('called.has(sig)') && agentSrc.includes('마지막 단계입니다')) // 같은 조회 되풀이·마지막 단계 안내
 
 console.log('ask-selftest ok')

@@ -88,7 +88,9 @@ export async function askTurn(o: {
   let toolFailed = false
   let rejected = false
   let caseArgsMisses = 0
+  const called = new Set<string>()
   for (let step = 0; step < MAX_STEPS; step++) {
+    if (step === MAX_STEPS - 1 && evidenceCount(ev) > 0) scratch += '\n\n[마지막 단계입니다. 도구를 더 쓰지 말고 {"final":"답변"} 으로 답하세요.]'
     let s: AskStep
     try {
       const r = await consultLlmJson({
@@ -113,6 +115,13 @@ export async function askTurn(o: {
       scratch += `\n\n[답변 거절: ${bad.join(', ')}. 규칙을 지켜 다시 쓰세요.]`
       continue
     }
+    // 같은 도구·같은 인자를 또 부르면 실행하지 않고 답하라고 돌려보낸다 — 모델이 같은 조회만 되풀이하다 단계를 다 쓰던 것(칩 2)을 막는다.
+    const sig = `${s.tool}:${JSON.stringify(s.args)}`
+    if (called.has(sig)) {
+      scratch += '\n\n[이미 조회한 도구·인자입니다. 위 결과만으로 {"final":"답변"} 을 내세요. 근거가 부족하면 부족하다고 답하세요.]'
+      continue
+    }
+    called.add(sig)
     o.onStep(STEP_LABEL[s.tool])
     let out: string
     let toolArgs: Record<string, unknown> = s.args

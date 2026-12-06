@@ -1,0 +1,5 @@
+{"at":"2026-12-05T03:49:37.512Z","source":"appstore","candidate":"appstore|nz:1082058386","reason":"gate_blocked","active":31,"total_active":219,"headroom":49,"new_per_request":5,"cap_room":null}
+{"at":"2026-12-05T03:49:37.512Z","source":"appstore","candidate":"appstore|nz:1251406049","reason":"gate_blocked","active":31,"total_active":219,"headroom":49,"new_per_request":5,"cap_room":null}
+{"at":"2026-12-05T03:49:37.512Z","source":"appstore","candidate":"appstore|sg:1297230801","reason":"gate_blocked","active":31,"total_active":219,"headroom":49,"new_per_request":5,"cap_room":null}
+{"at":"2026-12-05T03:49:37.512Z","source":"appstore","candidate":"appstore|us:1388891287","reason":"gate_blocked","active":31,"total_active":219,"headroom":49,"new_per_request":5,"cap_room":null}
+{"at":"2026-12-05T03:49:37.512Z","source":"appstore","candidate":"appstore|za:460712294","reason":"gate_blocked","active":31,"total_active":219,"headroom":49,"new_per_request":5,"cap_room":null}

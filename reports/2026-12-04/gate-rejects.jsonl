@@ -1,0 +1,14 @@
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|ie:710446064","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|in:1297230801","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|in:804728901","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|sg:1179146771","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|sg:1391524277","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|sg:383126470","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|za:1082058386","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|za:1460129210","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|za:383126470","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":7,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|ie:1082058386","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":5,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|nz:1082058386","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":5,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|sg:1297230801","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":5,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|us:1388891287","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":5,"cap_room":null}
+{"at":"2026-12-03T21:47:43.868Z","source":"appstore","candidate":"appstore|za:460712294","reason":"gate_blocked","active":1,"total_active":178,"headroom":74,"new_per_request":5,"cap_room":null}

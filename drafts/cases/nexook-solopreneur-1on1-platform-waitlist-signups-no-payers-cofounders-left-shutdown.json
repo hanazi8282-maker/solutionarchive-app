@@ -1,0 +1,98 @@
+{
+  "slug": "nexook-solopreneur-1on1-platform-waitlist-signups-no-payers-cofounders-left-shutdown",
+  "brand_name": "Nexook",
+  "market": "SaaS · 1인 전문가용 1:1 상담 운영 도구",
+  "geo": "EU",
+  "business_model": "SAAS",
+  "buyer_type": "B2C",
+  "purchase_frequency": "REPEAT",
+  "price_band": null,
+  "bottleneck": "CONVERSION",
+  "reader_problem": "NO_FIRST_CUSTOMER",
+  "outcome_status": "shutdown",
+  "period_start": "2025-02-01",
+  "period_end": "2025-10-02",
+  "summary": "코치·컨설턴트 같은 1인 전문가가 1:1 상담을 예약·결제·관리하게 해 주는 도구를 만들었다. 2025년 2월 대기자 명단에 1,000명 넘게 모였지만, 6월에 가입자 중 실제로 쓰는 사람이 거의 없었다. 창업자는 사용자 40명 넘게 인터뷰한 뒤 7월에 '기술이 아니라 자신을 온라인에서 파는 법(자신감·포지셔닝·노출)이 문제'라고 보고 AI 마케팅 도구로 방향을 틀었다. 공동창업자 둘이 8월에 떠나고, 새 도구를 쓰고 좋아하는 사람은 있었지만 돈을 낸 사람은 없었다. 2025년 10월 2일 창업자가 폐업을 알렸다. 창업자 본인 글(Substack)과 7월 인터뷰 기사에 근거한다. 매출·가격·유료 전환 수치는 어디에도 공개되지 않았다.",
+  "tags": ["failure", "saas", "waitlist", "activation", "pivot", "solopreneur", "willingness-to-pay"],
+  "researched_by": "claude-code",
+  "moves": [
+    {
+      "lever": "PRODUCT_FEATURE",
+      "claim": "2025년 2월 대기자 1,000명 이상을 모았고 3~5월에 예약·결제·고객관리(CRM)·캘린더 연동을 갖춘 MVP(처음 만든 최소 제품)를 냈다. 6월에 가입은 했지만 실제로 쓰는 사람은 거의 없었다. 사용자 40명 넘게 인터뷰하자 다들 '기능을 더 달아 달라'고 했고, 팀은 기능을 더했지만 쓰는 사람은 늘지 않았다. 7월에 창업자는 '사용자들은 온라인에서 자기를 파는 법을 몰랐다. 기술 문제가 아니라 자신감·포지셔닝·노출 문제였다'고 결론 내렸다. 10월 폐업 글의 교훈 목록에는 '아직 고객이 없는 사람을 위해 만들지 마라'가 들어 있다. 10월 31일 글에서는 '가장 잘 나가는 사람들은 우리가 필요 없었다. 이미 업무 절반을 자동화해 둔 상태였다'고 쓴다.",
+      "transfer_note": "내일 할 일: 대기자 명단이나 무료 가입자 중 5명에게 '지난 한 달 동안 이 일로 돈을 낸 손님이 몇 명이었나요?' 한 줄만 메일로 묻는다. 답이 0명인 사람이 절반을 넘으면, 새 기능을 만들기 전에 '손님 구하기'를 돕는 방향이 맞는지 먼저 따져 본다.",
+      "preconditions": "연락할 수 있는 가입자·대기자가 5명은 있어야 한다. 없다면 이 무브가 아니라 첫 5명 찾기부터다. 이 질문은 창업자의 사후 결론(손님 없는 사람을 위해 만들지 마라)에서 끌어낸 것이며, 창업자가 실제로 이렇게 물어본 것은 아니다.",
+      "outcome_direction": "negative",
+      "metric_name": null,
+      "metric_before": null,
+      "metric_after": null,
+      "metric_unit": null,
+      "observed_period_start": "2025-02-01",
+      "observed_period_end": "2025-07-31",
+      "voc_inputs": []
+    },
+    {
+      "lever": "PRODUCT_FEATURE",
+      "claim": "도구가 안 쓰이자 8월에 방향을 틀어, 전문가가 스스로를 알리도록 돕는 AI 마케팅 도구(Nexook AI)를 9월에 냈다. 창업자는 '쓰고 좋아한 사람은 있었지만 돈을 낸 사람은 없었다'고 쓴다. 폐업 사유는 '돈이 거의 떨어졌고 매출로 가는 분명한 길이 없다'였고, 교훈 목록에는 '관심이 아니라 돈 낼 의향을 확인하라', 'AI를 처음부터 앞에 세웠어야 했다'가 들어 있다. 새 도구를 만들기 전에 가격을 붙여 돈 낼 사람을 확인했다는 언급은 글에 없다.",
+      "transfer_note": "내일 할 일: 지금 만들고 있는 것(또는 방향을 틀려는 것)을 한 문장과 가격으로 적어, 이미 이야기를 나눈 사람 5~10명에게 '결제 링크가 열리면 이번 주에 내시겠어요?'라고 메일로 묻는다. 답이 '네'인 사람 수를 세고, 그 전에는 새 도구를 더 만들지 않는다.",
+      "preconditions": "이미 이야기를 나눠 본 사람이 5명은 있어야 한다. 가격은 후보 1개면 충분하다. 이 확인 방법은 창업자의 사후 교훈(돈 낼 의향을 확인하라)에서 끌어낸 것이며, 창업자가 실제로 해 본 일은 아니다.",
+      "outcome_direction": "negative",
+      "metric_name": null,
+      "metric_before": null,
+      "metric_after": null,
+      "metric_unit": null,
+      "observed_period_start": "2025-08-01",
+      "observed_period_end": "2025-10-02",
+      "voc_inputs": []
+    }
+  ],
+  "evidence": [
+    {
+      "move": 0,
+      "url": "https://www.thefounderschat.com/p/this-one-hurts-why-im-closing-my",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "observation_key": "nexook-founderschat-shutdown-2025-10-02",
+      "published_at": "2025-10-02",
+      "snippet": "(요약) 2월 대기자 1,000+, 6월 활성화 낮음, 인터뷰 40+, 7월 '자신감·포지셔닝·노출 문제'. 손님 없는 사람 위해 만들지 말 것.",
+      "supports_claim": "대기자 1,000+ 대비 활성화 낮음, 기능 추가로 안 풀림, 문제는 기술이 아니라 판매 역량"
+    },
+    {
+      "move": 0,
+      "url": "https://www.thefounderschat.com/p/the-rise-of-the-ai-augmented-solopreneur",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "observation_key": "nexook-founderschat-retrospective-2025-10-31",
+      "published_at": "2025-10-31",
+      "snippet": "(요약) 가장 잘 나가는 솔로프리너는 이미 업무를 자동화해 둬서 도구가 필요 없었고, 원한 것은 노출·포지셔닝·명확함이었다.",
+      "supports_claim": "잘 되는 사람은 도구가 필요 없었고 원한 것은 노출·포지셔닝"
+    },
+    {
+      "move": 0,
+      "url": "https://innovatorsuncensored.beehiiv.com/p/how-this-start-up-turns-solopreneurs-into-powerhouses",
+      "source_tier": "secondary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "observation_key": "nexook-innovators-uncensored-profile-2025-07-11",
+      "published_at": "2025-07-11",
+      "snippet": "(요약) 대기자 1,000+ 모집. 초기 사용자는 도구 이상의 포지셔닝·가격·성장 조언을 원했고, 창업자는 더 깊은 대화를 못 한 것을 아쉬워함.",
+      "supports_claim": "초기 인터뷰에서 도구 이상의 안내를 원한다는 신호가 이미 있었음"
+    },
+    {
+      "move": 1,
+      "url": "https://www.thefounderschat.com/p/this-one-hurts-why-im-closing-my",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "observation_key": "nexook-founderschat-shutdown-2025-10-02",
+      "published_at": "2025-10-02",
+      "snippet": "(요약) 8월 AI 마케팅 도구로 전환, 9월 출시. '쓰고 좋아한 사람은 있었지만 돈을 낸 사람은 없었다.' 교훈: 관심 말고 돈 낼 의향을 검증.",
+      "supports_claim": "전환 후 출시한 AI 도구도 유료 고객 0, 폐업"
+    }
+  ]
+}

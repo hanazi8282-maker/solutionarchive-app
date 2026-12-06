@@ -20,6 +20,7 @@ function EvidenceView({ ev }: { ev: Evidence }) {
         근거 보기 <span className="ask-muted">사례 {ev.cases.length}건 · 후기 {ev.voc.length}건 · 규칙 {ev.rules.length}건</span>
         <IconChevronDown />
       </summary>
+      {ev.searched?.length ? <p className="ask-muted">사례 검색 분류를 바꿨습니다: {ev.searched.join(' · ')}</p> : null}
       <ul className="ask-cards">
         {ev.cases.map((c) => (
           <li key={`c-${c.name}`} className="ask-card"><span className="ask-kind">사례</span><strong>{c.name}</strong><p>{c.what ?? '결정 내용은 외국어 원문이라 표시하지 않습니다.'}</p></li>

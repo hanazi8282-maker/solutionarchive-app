@@ -109,6 +109,7 @@ export async function askTurn(o: {
       const bad = answerViolations(s.text, seen, o.question)
       if (!bad.length) return { text: s.text, evidence: ev }
       rejected = true
+      console.error('[ask] answer rejected:', bad.join(', ')) // 이유만 남긴다. 답변 본문은 로그에 쓰지 않는다.
       scratch += `\n\n[답변 거절: ${bad.join(', ')}. 규칙을 지켜 다시 쓰세요.]`
       continue
     }

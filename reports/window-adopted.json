@@ -8240,6 +8240,105 @@
       "status": "pending",
       "reason": "blocked",
       "pending_since": "2026-12-05T03:44:12.690Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:694831622",
+      "label": "payments_billing_accounting:gb|Invoice2go",
+      "anchor_ref": "hk:694831622",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:694831622",
+      "label": "payments_billing_accounting:ca|Invoice2go",
+      "anchor_ref": "hk:694831622",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:694831622",
+      "label": "payments_billing_accounting:au|Invoice2go",
+      "anchor_ref": "hk:694831622",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "in:694831622",
+      "label": "payments_billing_accounting:in|Invoice2go",
+      "anchor_ref": "hk:694831622",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "sg:694831622",
+      "label": "payments_billing_accounting:sg|Invoice2go",
+      "anchor_ref": "hk:694831622",
+      "sort": "mostRecent",
+      "new_per_request": 36,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ie:694831622",
+      "label": "payments_billing_accounting:ie|Invoice2go",
+      "anchor_ref": "hk:694831622",
+      "sort": "mostRecent",
+      "new_per_request": 38,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "nz:694831622",
+      "label": "payments_billing_accounting:nz|Invoice2go",
+      "anchor_ref": "hk:694831622",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "za:694831622",
+      "label": "payments_billing_accounting:za|Invoice2go",
+      "anchor_ref": "hk:694831622",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:1104772757",
+      "label": "payments_billing_accounting:ca|HoneyBook - Small Business CRM",
+      "anchor_ref": "kr:1104772757",
+      "sort": "mostRecent",
+      "new_per_request": 26,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-06T03:22:31.556Z"
     }
   ]
 }

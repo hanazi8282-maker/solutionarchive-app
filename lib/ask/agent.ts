@@ -81,7 +81,7 @@ export async function askTurn(o: {
 }): Promise<{ text: string; evidence: Evidence }> {
   const ev = emptyEvidence()
   const history = o.history.slice(-6).map((m) => `${m.role === 'user' ? '대표님' : '답변'}: ${m.content.slice(0, 600)}`).join('\n')
-  const mock = activePath() === 'mock'
+  const mock = activePath('ask') === 'mock'
   let scratch = ''
   let seen = ''
   let toolFailed = false
@@ -90,7 +90,7 @@ export async function askTurn(o: {
     let s: AskStep
     try {
       const r = await consultLlmJson({
-        runId: o.runId, owner: o.owner, purpose: 'chat', tag: 'sonnet', system: SYSTEM,
+        runId: o.runId, owner: o.owner, purpose: 'chat', scope: 'ask', tag: 'sonnet', system: SYSTEM,
         user: `지금까지 대화:\n${history}\n\n대표님 질문: ${o.question}${scratch}`,
         maxTokens: ASK_MAX_TOKENS,
         ...(mock ? { mockText: mockStep(o.question, step) } : {}),

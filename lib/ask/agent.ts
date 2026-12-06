@@ -6,8 +6,8 @@ import { db } from '../consult/runs.ts'
 import { loadFeed, type FeedFilters } from '../signals/feed.ts'
 import { UNTRUSTED_INPUT_NOTICE } from '../llm/untrusted-input.ts'
 import {
-  ASK_MAX_TOKENS, LOOKUP_FAILED, MAX_STEPS, NO_EVIDENCE, UNSAFE_ANSWER,
-  answerViolations, emptyEvidence, evidenceCount, hasPercent, parseAskStep, redactSources, showableKo, validateAskArgs,
+  ASK_MAX_TOKENS, CASE_ARGS_HINT, LOOKUP_FAILED, MAX_STEPS, NO_EVIDENCE, UNSAFE_ANSWER,
+  answerViolations, emptyEvidence, evidenceCount, fixCaseArgs, hasPercent, parseAskStep, redactSources, showableKo, validateAskArgs,
   type AskStep, type AskTool, type Evidence,
 } from './guard.ts'
 import type { Message } from './store.ts'
@@ -18,6 +18,7 @@ ${UNTRUSTED_INPUT_NOTICE}
 글을 가져온 곳(사이트·스토어·매체 이름)을 쓰지 않습니다. 원문 인용은 근거의 한국어 문장을 글자 그대로, 130자 이내로만 씁니다. 외국어 원문은 인용하지 않습니다.
 사용할 수 있는 도구(한 번에 하나):
 - search_cases: {"category":"${CATEGORIES.join('|')}","mechanism":"${MECHANISMS.join('|')}"} 중 하나 이상. 비슷한 회사 사례.
+  category 와 mechanism 은 서로 다른 목록이고 값은 목록의 글자 그대로만 씁니다(예: 가격 질문 → mechanism "pricing", 구독 → "subscription"). 목록에 없는 말은 쓰지 않습니다.
 - search_voc: {"signal":"pain|demand|objection","keywords":["한국어 낱말 1~5개"]}. 최근 사용자 후기. signal 은 생략 가능.
 - get_viability_rules: {"segment":"P|S|M|E"}. 출시 전 점검 질문과 실패 유형(P=개인·마이크로, S=중소기업, M=중견, E=대기업 고객).
 답하기 전에 반드시 도구를 한 번 이상 씁니다. 질문과 맞는 근거가 없으면 없다고 답합니다.
@@ -86,6 +87,7 @@ export async function askTurn(o: {
   let seen = ''
   let toolFailed = false
   let rejected = false
+  let caseArgsMisses = 0
   for (let step = 0; step < MAX_STEPS; step++) {
     let s: AskStep
     try {
@@ -112,8 +114,20 @@ export async function askTurn(o: {
     }
     o.onStep(STEP_LABEL[s.tool])
     let out: string
+    let toolArgs: Record<string, unknown> = s.args
+    if (s.tool === 'search_cases') {
+      const fix = fixCaseArgs(s.args)
+      if (!fix.ok) {
+        // 못 맞추면 바꾸지 않는다. 한 번은 허용 목록을 알려 다시 쓰게 하고, 또 틀리면 사례 근거 없음으로 둔다(조회 실패가 아니다).
+        caseArgsMisses += 1
+        scratch += caseArgsMisses === 1 ? `\n\n${CASE_ARGS_HINT}` : '\n\n[search_cases 는 맞는 분류를 못 찾았습니다. 사례 근거는 없다고 답하거나 다른 도구를 쓰세요.]'
+        continue
+      }
+      toolArgs = fix.args
+      if (fix.changed && !ev.searched?.includes(fix.changed)) ev.searched = [...(ev.searched ?? []), fix.changed]
+    }
     try {
-      out = JSON.stringify(await runTool(s.tool, validateAskArgs(s.tool, s.args), ev)).slice(0, 2500)
+      out = JSON.stringify(await runTool(s.tool, validateAskArgs(s.tool, toolArgs), ev)).slice(0, 2500)
       seen += `\n${out.replace(/\\n/g, ' ').replace(/\\"/g, '"')}`
     } catch (e) {
       console.error('[ask] tool failed:', s.tool, e instanceof Error ? e.message : e)

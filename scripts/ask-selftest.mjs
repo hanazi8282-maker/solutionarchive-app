@@ -2,7 +2,7 @@
 // /ask 셀프테스트 — 답변 검사(확률·출처·숫자·인용)와 상한, 그리고 인증 배선. 네트워크·DB·키 없음.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { answerViolations, hourlyLimit, parseAskStep, redactSources, showableKo, validateAskArgs } from '../lib/ask/guard.ts'
+import { answerViolations, fixCaseArgs, hourlyLimit, parseAskStep, redactSources, showableKo, validateAskArgs } from '../lib/ask/guard.ts'
 import { isPublicPath, isConsultOpen, isConsultUserPath } from '../lib/auth/policy.ts'
 
 const seen = '{"name":"가나소프트","what":"월 구독 가격을 두 단계로 나눠 29000원부터 받았습니다"}'
@@ -60,5 +60,19 @@ assert.equal(llmFailureCause('400 Your credit balance is too low'), 'credit')
 assert.equal(llmFailureCause('claude -p 실패 (exit 1) authentication_error'), 'token')
 assert.equal(llmFailureCause("You've hit your weekly limit"), 'quota')
 assert.equal(llmFailureCause('tarball 다운로드 실패: 503'), 'unavailable')
+
+// search_cases 인자 보정 — 칩 2(월 구독 가격 사례)가 허용 목록 밖 값으로 거부되던 것.
+const fx = (a) => fixCaseArgs(a)
+assert.deepEqual(fx({ category: 'SaaS', mechanism: 'pricing' }), { ok: true, args: { category: 'SaaS', mechanism: 'pricing' }, changed: null })
+assert.equal(fx({ mechanism: 'Pricing' }).changed, '방식 “Pricing” → pricing')
+assert.deepEqual(fx({ category: '가격' }).args, { category: null, mechanism: 'pricing' }) // 칸을 바꿔 넣은 값
+assert.deepEqual(fx({ category: 'software', mechanism: 'freemium_plg' }).args, { category: 'SaaS', mechanism: 'freemium-plg' })
+assert.deepEqual(fx({ mechanism: 'ran out of cash' }).args, { category: null, mechanism: 'ran-out-of-cash' })
+assert.ok(/쓰지 않음/.test(fx({ category: 'SaaS', mechanism: '아무말' }).changed)) // 못 맞춘 쪽은 버리고 알린다
+assert.deepEqual(fx({ category: 'Pricing Strategy', mechanism: 'monetization' }), { ok: false }) // 가까운 값 없음 → 바꾸지 않음
+assert.deepEqual(fx({}), { ok: false })
+// 에이전트 배선: 보정 실패는 조회 실패가 아니라 근거 없음으로 간다.
+const agentSrc = readFileSync(new URL('../lib/ask/agent.ts', import.meta.url), 'utf8')
+assert.ok(agentSrc.includes('fixCaseArgs(s.args)') && agentSrc.includes('CASE_ARGS_HINT'))
 
 console.log('ask-selftest ok')

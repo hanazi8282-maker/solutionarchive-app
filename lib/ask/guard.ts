@@ -1,5 +1,6 @@
 // /ask 순수부 — 단계 파싱, 도구 인자 검증, 답변 검사, 근거 모양. scripts/ask-selftest.mjs 가 node 로 바로 부른다.
 import { MAX_STEPS, validateToolArgs } from '../consult/agent-validate.ts'
+import { CATEGORIES, MECHANISMS } from '../consult/cases-validate.ts'
 import { QUOTE_MAX_KO, quoteLang } from '../analysis/evidence-quotes.ts'
 
 export { MAX_STEPS }
@@ -21,8 +22,10 @@ export type Evidence = {
   cases: { name: string; what: string | null }[]
   voc: { reason: string; quote: string | null }[]
   rules: { title: string; detail: string }[]
+  /** 사례 검색에서 모델이 쓴 값을 허용 분류로 바꿨을 때 그 내용. 바꾸지 않았으면 비어 있다. */
+  searched?: string[]
 }
-export const emptyEvidence = (): Evidence => ({ cases: [], voc: [], rules: [] })
+export const emptyEvidence = (): Evidence => ({ cases: [], voc: [], rules: [], searched: [] })
 export const evidenceCount = (e: Evidence) => e.cases.length + e.voc.length + e.rules.length
 
 export function hourlyLimit(raw: string | undefined): number {
@@ -38,6 +41,46 @@ export function parseAskStep(raw: Record<string, unknown>): AskStep {
   }
   throw new Error('형식 오류: tool 또는 final 이 필요함')
 }
+
+// search_cases 인자 보정 — 허용 목록 밖 값을 글자 모양(대소문자·공백·_)과 정해 둔 별칭으로만 가장 가까운 값에 맞춘다.
+// 못 맞추면 바꾸지 않는다(엉뚱한 사례가 섞이는 것보다 근거 없음이 낫다).
+const key = (s: string) => s.trim().toLowerCase().replace(/[\s_]+/g, '-')
+const CATEGORY_ALIAS: Record<string, string> = {
+  software: 'SaaS', '소프트웨어': 'SaaS', '교육': 'Education', '인사': 'HR·인사', 'hr': 'HR·인사', '마케팅': 'Marketing', '금융': 'Finance',
+  '콘텐츠': 'Content', '건강': 'Health', '생산성': 'Productivity', '글쓰기': 'Writing', '디자인': 'Design', '기술': 'Technology',
+}
+const MECHANISM_ALIAS: Record<string, string> = {
+  '가격': 'pricing', '가격-책정': 'pricing', '가격정책': 'pricing', '요금': 'pricing', price: 'pricing', pricing: 'pricing',
+  '구독': 'subscription', subscribe: 'subscription', '무료': 'freemium-plg', freemium: 'freemium-plg', plg: 'freemium-plg',
+  '광고': 'paid-ads', ads: 'paid-ads', '유닛이코노믹스': 'unit-economics', '단위경제': 'unit-economics',
+  '수요-부재': 'no-market-need', '시장-수요': 'no-market-need', '현금-고갈': 'ran-out-of-cash', '자본-소진': 'ran-out-of-cash',
+}
+const pick = (v: unknown, list: readonly string[], alias: Record<string, string>): string | null => {
+  if (typeof v !== 'string' || !v.trim()) return null
+  const k = key(v)
+  return list.find((x) => key(x) === k) ?? alias[k] ?? null
+}
+
+export type CaseArgsFix = { ok: true; args: { category: string | null; mechanism: string | null }; changed: string | null } | { ok: false }
+
+/** 모델이 낸 search_cases 인자를 허용 목록에 맞춘다. changed = 바꾼 내용(없으면 null). 둘 다 못 맞추면 ok:false. */
+export function fixCaseArgs(args: Record<string, unknown>): CaseArgsFix {
+  let category = pick(args.category, CATEGORIES, CATEGORY_ALIAS)
+  let mechanism = pick(args.mechanism, MECHANISMS, MECHANISM_ALIAS)
+  // 칸을 바꿔 넣은 경우 — category 에 메커니즘 값, mechanism 에 분류 값.
+  if (!category && !mechanism) { category = pick(args.mechanism, CATEGORIES, CATEGORY_ALIAS); mechanism = pick(args.category, MECHANISMS, MECHANISM_ALIAS) }
+  if (!category && !mechanism) return { ok: false }
+  const was = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 30) : '')
+  const parts: string[] = []
+  if (category && was(args.category) !== category) parts.push(`분류 “${was(args.category) || was(args.mechanism)}” → ${category}`)
+  if (mechanism && was(args.mechanism) !== mechanism) parts.push(`방식 “${was(args.mechanism) || was(args.category)}” → ${mechanism}`)
+  // 요청한 값 중 못 맞춘 쪽은 버린다(맞춘 쪽만으로 검색) — 이것도 바꾼 것이므로 알린다.
+  if (was(args.category) && !category) parts.push(`분류 “${was(args.category)}” 는 쓰지 않음`)
+  if (was(args.mechanism) && !mechanism) parts.push(`방식 “${was(args.mechanism)}” 는 쓰지 않음`)
+  return { ok: true, args: { category, mechanism }, changed: parts.length ? parts.join(', ') : null }
+}
+
+export const CASE_ARGS_HINT = `[search_cases 인자 오류: category 는 ${CATEGORIES.join('|')} 중 글자 그대로, mechanism 은 ${MECHANISMS.join('|')} 중 글자 그대로 하나 이상 쓰세요. 서로 다른 목록입니다.]`
 
 export const VOC_SIGNALS = ['pain', 'demand', 'objection'] as const
 

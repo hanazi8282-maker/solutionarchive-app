@@ -405,6 +405,10 @@ DB 에 넣었으면 그 순간 로그인한 전원이 열람할 수 있었다. �
   5. 게시 취소·예약 변경·삭제는 사람만 한다.
   6. 토큰은 비밀 저장소에만 두고, 예약기 한 개 파일만 읽는다. 로그·PR·채팅에 찍지 않는다.
   7. 구현은 한 파일, 쓰는 칸은 발행 상태·결과 id·시각으로 고정, 셀프테스트로 잠근다.
+  **Instagram 승인된 예약 발행**(v71eu) — 예약기는 `scripts/instagram-publish.mjs` 하나(토큰을 읽는 유일한 파일, API 는 `lib/instagram/publish.ts`).
+  기본 OFF: `INSTAGRAM_PUBLISH_ENABLED=on` 이 아니면 dry-run 만. 승인은 세트 폴더 `post.json` 의 `approved`·`approved_at`·`approved_hash`
+  (캡션+이미지 해시 — 바뀌면 무효), 일일 상한 기본 1·최대 3, 4시간 간격, 실패는 `failed/` 로 옮기고 재시도 없음(발행 응답이 모호할 때만
+  게시 여부를 확인한 뒤 1회). 셀프테스트 `scripts/instagram-publish-selftest.mjs` 가 이 조건을 잠근다. 절차·폴더는 `ops/instagram-publish.md`.
 
 **금지 (사람만 한다)**
 

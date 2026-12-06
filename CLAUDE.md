@@ -407,8 +407,9 @@ DB 에 넣었으면 그 순간 로그인한 전원이 열람할 수 있었다. �
   7. 구현은 한 파일, 쓰는 칸은 발행 상태·결과 id·시각으로 고정, 셀프테스트로 잠근다.
   **Instagram 승인된 예약 발행**(v71eu) — 예약기는 `scripts/instagram-publish.mjs` 하나(토큰을 읽는 유일한 파일, API 는 `lib/instagram/publish.ts`).
   기본 OFF: `INSTAGRAM_PUBLISH_ENABLED=on` 이 아니면 dry-run 만. 승인은 세트 폴더 `post.json` 의 `approved`·`approved_at`·`approved_hash`
-  (캡션+이미지 해시 — 바뀌면 무효), 일일 상한 기본 1·최대 3, 4시간 간격, 실패는 `failed/` 로 옮기고 재시도 없음(발행 응답이 모호할 때만
+  (캡션+이미지 해시 — 바뀌면 무효), 일일 상한은 코드 기본 1·최대 3, 4시간 간격, 실패는 `failed/` 로 옮기고 재시도 없음(발행 응답이 모호할 때만
   게시 여부를 확인한 뒤 1회). 셀프테스트 `scripts/instagram-publish-selftest.mjs` 가 이 조건을 잠근다. 절차·폴더는 `ops/instagram-publish.md`.
+  **남헌 결정 2026-12-07** — (1) 위 폴더 `post.json` 승인(해시 포함)을 조건 1 의 충족으로 인정한다("승인 직전까지 내가 꼼꼼히 검토하고, 올려주는 것만 맡긴다"). 승인 표시는 남헌이 대화에서 "승인"이라고 쓴 세트에만 적고 `approved_at` 에는 그 시각을 적는다. (2) 조건 3 을 직접 조정해 처음부터 하루 3건(`INSTAGRAM_DAILY_CAP=3`, 간격 4시간, 기본 시각 08:00·12:30·19:00). 계정 경고·권한 오류가 나면 즉시 멈추고 사람판단필요로 올린다.
 
 **금지 (사람만 한다)**
 

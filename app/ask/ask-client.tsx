@@ -12,9 +12,9 @@ const CHIPS = [
   '첫 유료 고객을 만들기 전에 확인할 실패 유형은 무엇입니까?',
 ]
 
-/** 레일 항목: 로그인한 사용자가 실제로 가는 화면만(최대 2개). 라벨은 그 화면의 이름 그대로. */
+/** 레일 항목: 로그인한 사용자가 실제로 가는 화면만(최대 2개). 라벨은 그 화면의 이름(레일 폭 때문에 /library 만 줄여 쓴다). */
 const RAIL = [
-  { href: '/library', label: '케이스 라이브러리', icon: <IconDrawer /> },
+  { href: '/library', label: '라이브러리', icon: <IconDrawer /> },
   { href: '/insights', label: '인사이트', icon: <IconTrend /> },
 ]
 

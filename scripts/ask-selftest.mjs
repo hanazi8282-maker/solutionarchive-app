@@ -84,6 +84,13 @@ for (const t of ['근거가 부족합니다.', '사례를 찾지 못했습니다
   '보유한 자료에는 이 업종이 없습니다.', '관련 후기가 없습니다.', '그 회사는 가격을 올렸을 것 같습니다.']) assert.ok(toneViolations(t).length, t)
 for (const t of ['요금제를 두 단계로 바꿀 수 있습니다.', '첫 달 무료로 시작하세요.', '해지율이 줄 것 같습니다.', '결제 단계가 없습니다.',
   '이번 주에 고객 세 명에게 물어볼 수 있습니다.', '효과가 있을 것 같습니다.', '비슷한 상황에서는 가격을 나눴습니다.']) assert.deepEqual(toneViolations(t), [], t)
+// 실제 평가에서 나온 지어낸 효과·인과 문장 → 다시 쓰기·빼기 경로. 앞일 권고·성공 라벨은 통과.
+for (const t of ['광고를 붙여 추가 수익을 얻는 방식이 효과 있었습니다.', '재현 절차를 적어 둔 점이 원인 파악에 효과적이었습니다.',
+  '정기 구독으로 성공한 곳입니다.', '무료 요금제와 함께 운영해 성공했습니다.', '불만이 이 두 곳에 몰려 있었습니다.',
+  '이 방식으로 효과를 봤습니다.', '가격을 나눠 효과를 거뒀습니다.']) assert.ok(toneViolations(t).length, t)
+for (const t of ['가격을 두 단계로 나누는 편이 효과적입니다.', '효과가 있을 것 같습니다.', '가나소프트는 성공 사례입니다.', '가나소프트는 월 구독 방식을 씁니다.'])
+  assert.deepEqual(toneViolations(t), [], t)
+assert.equal(stripTone('가나소프트는 월 구독 방식을 씁니다. 정기 구독으로 성공한 곳입니다.').text, '가나소프트는 월 구독 방식을 씁니다.')
 assert.ok(toneViolations('비슷한 상황에서는 가격을 나눴습니다.', { noCases: true }).length) // 조회한 사례가 없으면 사례 연결 금지
 assert.ok(toneViolations('늘 것 같습니다. 줄 것 같습니다. 오를 것 같습니다. 내릴 것 같습니다.').some((h) => h.includes('3회 초과')))
 for (const t of [NO_EVIDENCE, LOOKUP_FAILED, UNSAFE_ANSWER]) assert.deepEqual(toneViolations(t), [], t) // 고정 안내도 같은 규칙
@@ -114,6 +121,7 @@ assert.ok(bad('Slack 은 무료 요금제로 컸습니다.').includes('근거에
 assert.deepEqual(answerViolations('가나소프트처럼 가격을 두 단계로 나누세요.', seen, q), []) // 한글 이름은 이 검사로 못 잡는다(근거에 있는 이름)
 
 // 배선: 말투 다시 쓰기는 1회·안전 검사 뒤, 단계 소진 뒤 답 한 번 더, 조회 실패+근거 없음은 다시 시도 안내.
+assert.ok(agentSrc.includes('수익 방식 목록뿐') && agentSrc.includes('방식을 씁니다")으로 고칩니다'))
 assert.ok(agentSrc.includes('REWRITE_SYSTEM') && agentSrc.includes('stripTone(base, tone).text || first.text || fallbackText('))
 assert.ok(/s\.kind === 'final' && !answerViolations\(s\.text, seen, o\.question\)\.length\) base = s\.text/.test(agentSrc))
 assert.ok(agentSrc.includes("final-only call") && agentSrc.includes('if (toolFailed && evidenceCount(ev) === 0) return { text: LOOKUP_FAILED'))

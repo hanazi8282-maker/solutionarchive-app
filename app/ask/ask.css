@@ -90,6 +90,7 @@ body:has(.ask) { height: 100dvh; }
 /* ── 레일(768px 이상) ── */
 .ask-rail { display: none; }
 .ask-rail-logo { display: grid; place-items: center; width: var(--ask-hit); height: var(--ask-hit); margin-bottom: var(--ask-s-16); border-radius: var(--ask-r-16); color: var(--ask-ink); }
+.ask-rail-logo:hover { background: var(--ask-bg); }
 .ask-rail-list { display: flex; flex-direction: column; align-items: center; gap: var(--ask-s-8); }
 .ask-rail-item { display: flex; flex-direction: column; align-items: center; gap: var(--ask-s-4); width: 64px; border-radius: var(--ask-r-16); color: var(--ask-ink-2); }
 .ask-rail-box { display: grid; place-items: center; width: var(--ask-hit); height: var(--ask-hit); border: 2px solid transparent; border-radius: var(--ask-r-16);

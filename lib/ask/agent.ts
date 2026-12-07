@@ -84,7 +84,7 @@ async function runTool(tool: AskTool, args: Record<string, unknown>, ev: Evidenc
 /** CONSULT_LLM=mock(또는 키 없음)일 때의 데모 단계. 숫자·인용 없이 도구 경로만 그대로 탄다. */
 function mockStep(question: string, step: number): string {
   if (/날씨|주가|환율/.test(question)) return JSON.stringify({ final: '데모 응답입니다.' })
-  if (step > 0) return JSON.stringify({ final: '데모 응답입니다. 실제 모델 대신 정해 둔 문장을 보여 드립니다.\n\n먼저 고객이 겪는 문제를 한 문장으로 적으세요. 이번 주에는 돈을 낼 의사를 보여 주는 행동이 있었는지 고객 세 명에게 물어보세요.' })
+  if (step > 0) return JSON.stringify({ final: '데모 응답입니다. 실제 모델 대신 정해 둔 문장을 보여 드립니다.\n\n아래 근거 보기에서 이번 질문에 조회한 항목을 확인해 주십시오. 먼저 고객이 겪는 문제를 한 문장으로 적고, 돈을 낼 의사를 보여 주는 행동이 있었는지 확인하십시오.' })
   if (/후기|불만/.test(question)) return JSON.stringify({ tool: 'search_voc', args: { keywords: ['결제', '무료', '체험'] } })
   if (/접어|실패|신호|검증/.test(question)) return JSON.stringify({ tool: 'get_viability_rules', args: { segment: 'P' } })
   return JSON.stringify({ tool: 'search_cases', args: { category: 'SaaS', mechanism: 'pricing' } })

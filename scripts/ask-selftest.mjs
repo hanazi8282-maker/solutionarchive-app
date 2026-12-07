@@ -119,6 +119,8 @@ assert.ok(/s\.kind === 'final' && !answerViolations\(s\.text, seen, o\.question\
 assert.ok(agentSrc.includes("final-only call") && agentSrc.includes('if (toolFailed && evidenceCount(ev) === 0) return { text: LOOKUP_FAILED'))
 assert.ok(!agentSrc.includes('NO_EVIDENCE')) // 근거 0건이어도 모델 답을 쓴다(고정 "근거 없음" 반환 없음)
 const clientSrc = readFileSync(new URL('../app/ask/ask-client.tsx', import.meta.url), 'utf8')
-assert.ok(!clientSrc.includes('근거 보기') && !clientSrc.includes('근거 없음') && !/하지 못했습니다|실패했습니다|확인 불가/.test(clientSrc))
+// 근거 보기 토글은 그대로 두고(PR #725 화면 구조), 근거 0건일 때만 숨는다. 우리 쪽 부족함을 말하는 자리 표시 문구는 없다.
+assert.ok(clientSrc.includes('근거 보기') && clientSrc.includes('if (!evidenceCount(ev)) return null') && clientSrc.includes('<EvidenceView ev={m.evidence} />'))
+assert.ok(!clientSrc.includes('근거 없음') && !/표시하지 않습니다|표시할 수 없는|하지 못했습니다|실패했습니다|확인 불가/.test(clientSrc))
 
 console.log('ask-selftest ok')

@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { QUESTION_MAX, type Evidence } from '@/lib/ask/guard'
+import { QUESTION_MAX, evidenceCount, type Evidence } from '@/lib/ask/guard'
 import type { Conversation, Message } from '@/lib/ask/store'
-import { IconClock, IconClose, IconDrawer, IconEnter, IconMenu, IconPlus, IconTrend, IconWarn, SaLockup, SaMark } from './brand'
+import { IconChevron, IconClock, IconClose, IconDrawer, IconEnter, IconMenu, IconPlus, IconTrend, IconWarn, SaLockup, SaMark } from './brand'
 
 const CHIPS = [
   '출시 전에 이 아이디어를 접어야 하는 신호는 무엇입니까?',
@@ -17,6 +17,32 @@ const RAIL = [
   { href: '/library', label: '라이브러리', icon: <IconDrawer /> },
   { href: '/insights', label: '인사이트', icon: <IconTrend /> },
 ]
+
+function EvidenceView({ ev }: { ev: Evidence }) {
+  if (!evidenceCount(ev)) return null
+  return (
+    <details className="ask-evidence">
+      <summary>
+        근거 보기 <span className="ask-muted">사례 {ev.cases.length}건 · 후기 {ev.voc.length}건 · 규칙 {ev.rules.length}건</span>
+        <IconChevron />
+      </summary>
+      <div className="ask-evidence-card">
+        {ev.searched?.length ? <p className="ask-muted">사례 검색 분류를 바꿨습니다: {ev.searched.join(' · ')}</p> : null}
+        <ul className="ask-cards">
+          {ev.cases.map((c) => (
+            <li key={`c-${c.name}`} className="ask-card"><span className="ask-kind">사례</span><strong>{c.name}</strong>{c.what ? <p>{c.what}</p> : null}</li>
+          ))}
+          {ev.voc.map((v) => (
+            <li key={`v-${v.reason}`} className="ask-card"><span className="ask-kind">후기</span><strong>{v.reason}</strong>{v.quote ? <p>“{v.quote}”</p> : null}</li>
+          ))}
+          {ev.rules.map((r) => (
+            <li key={`r-${r.title}`} className="ask-card"><span className="ask-kind">규칙</span><strong>{r.title}</strong><p>{r.detail}</p></li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  )
+}
 
 function History({ items, current }: { items: Conversation[] | null; current: string | null }) {
   return items === null ? <p className="ask-muted ask-panel-empty">대화 목록은 잠시 후 다시 열어 주세요.</p>
@@ -202,6 +228,7 @@ export function AskClient({ conversations, initialMessages, initialId, loadError
                       {m.content ? <p className="ask-text">{m.content}{live ? <span className="ask-caret" aria-hidden="true" /> : null}</p> : (
                         <div className="ask-wait"><p className="ask-muted">{step ?? ''}…</p><div className="ask-skel" /><div className="ask-skel" /><div className="ask-skel" /></div>
                       )}
+                      {m.role === 'assistant' && m.evidence ? <EvidenceView ev={m.evidence} /> : null}
                     </li>
                   )
                 })}

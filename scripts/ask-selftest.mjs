@@ -76,4 +76,49 @@ const agentSrc = readFileSync(new URL('../lib/ask/agent.ts', import.meta.url), '
 assert.ok(agentSrc.includes('fixCaseArgs(s.args)') && agentSrc.includes('CASE_ARGS_HINT'))
 assert.ok(agentSrc.includes('called.has(sig)') && agentSrc.includes('마지막 단계입니다')) // 같은 조회 되풀이·마지막 단계 안내
 
+// 답변 말투(v: 부정·소극 표현 금지) — 금지 표현, 오탐 없는 능력 "수 있습니다", 문장 빼기, "것 같습니다" 3회 상한.
+const { LOOKUP_FAILED, NO_EVIDENCE, UNSAFE_ANSWER, fallbackText, inventedNames, stripTone, toneViolations } = await import('../lib/ask/guard.ts')
+for (const t of ['근거가 부족합니다.', '사례를 찾지 못했습니다.', '확인할 수 없습니다.', '데이터가 제한적입니다.', '이 방법에는 한계가 있습니다.',
+  '데이터가 적습니다.', '근거가 약합니다.', '추측입니다.', '가정하면 이렇습니다.', '단정할 수 없습니다.', '불확실합니다.',
+  '가격 문제일 수 있습니다.', '이탈이 늘 수도 있습니다.', '전환이 오를 가능성이 있습니다.', '가격이 원인으로 보입니다.',
+  '보유한 자료에는 이 업종이 없습니다.', '관련 후기가 없습니다.', '그 회사는 가격을 올렸을 것 같습니다.']) assert.ok(toneViolations(t).length, t)
+for (const t of ['요금제를 두 단계로 바꿀 수 있습니다.', '첫 달 무료로 시작하세요.', '해지율이 줄 것 같습니다.', '결제 단계가 없습니다.',
+  '이번 주에 고객 세 명에게 물어볼 수 있습니다.', '효과가 있을 것 같습니다.', '비슷한 상황에서는 가격을 나눴습니다.']) assert.deepEqual(toneViolations(t), [], t)
+assert.ok(toneViolations('비슷한 상황에서는 가격을 나눴습니다.', { noCases: true }).length) // 조회한 사례가 없으면 사례 연결 금지
+assert.ok(toneViolations('늘 것 같습니다. 줄 것 같습니다. 오를 것 같습니다. 내릴 것 같습니다.').some((h) => h.includes('3회 초과')))
+for (const t of [NO_EVIDENCE, LOOKUP_FAILED, UNSAFE_ANSWER]) assert.deepEqual(toneViolations(t), [], t) // 고정 안내도 같은 규칙
+assert.ok(LOOKUP_FAILED.includes('잠시 후 다시 시도해 주세요'))
+assert.equal(fallbackText(0, true, false), LOOKUP_FAILED)
+assert.equal(fallbackText(0, true, true), LOOKUP_FAILED)
+assert.equal(fallbackText(2, true, false), UNSAFE_ANSWER)
+assert.equal(fallbackText(0, false, true), UNSAFE_ANSWER)
+assert.equal(fallbackText(0, false, false), NO_EVIDENCE)
+
+const draft = '요금제를 두 단계로 나누세요. 근거가 부족합니다.\n\n1. 가격표를 고치세요.\n2. 자료가 없습니다.\n- 고객 세 명에게 물어보세요. 결과는 불확실합니다.'
+const st = stripTone(draft)
+assert.equal(st.text, '요금제를 두 단계로 나누세요.\n\n1. 가격표를 고치세요.\n- 고객 세 명에게 물어보세요.')
+assert.deepEqual(st.removed, ['근거가 부족합니다.', '자료가 없습니다.', '결과는 불확실합니다.'])
+assert.deepEqual(toneViolations(st.text), [])
+const four = stripTone('늘 것 같습니다. 줄 것 같습니다.\n오를 것 같습니다. 내릴 것 같습니다.')
+assert.equal(four.text, '늘 것 같습니다. 줄 것 같습니다.\n오를 것 같습니다.')
+assert.equal(stripTone('근거가 부족합니다.').text, '') // 전부 빠지면 빈 문자열 — agent 가 고정 안내로 채운다
+assert.deepEqual(stripTone('바로 쓰세요.'), { text: '바로 쓰세요.', removed: [] })
+
+// 이름 지어내기 — 라틴 고유명사만. 질문·근거에 있는 이름, 일반 용어, 대문자 약어는 통과.
+assert.deepEqual(inventedNames('Notion 처럼 하세요.', '', '가격?'), ['Notion'])
+assert.deepEqual(inventedNames('Notion 처럼 하세요.', '{"name":"Notion"}', '가격?'), [])
+assert.deepEqual(inventedNames('Basecamp 사례를 보세요.', '', 'basecamp 가격은?'), [])
+assert.deepEqual(inventedNames('SaaS 의 MRR 과 CTA, B2B, Pro 요금제, A/B 시험, iPhone 앱', '', 'q'), ['iPhone'])
+assert.deepEqual(inventedNames('free trial 로 시작하세요.', '', 'q'), []) // 소문자 낱말은 보지 않는다
+assert.ok(bad('Slack 은 무료 요금제로 컸습니다.').includes('근거에 없는 이름 금지'))
+assert.deepEqual(answerViolations('가나소프트처럼 가격을 두 단계로 나누세요.', seen, q), []) // 한글 이름은 이 검사로 못 잡는다(근거에 있는 이름)
+
+// 배선: 말투 다시 쓰기는 1회·안전 검사 뒤, 단계 소진 뒤 답 한 번 더, 조회 실패+근거 없음은 다시 시도 안내.
+assert.ok(agentSrc.includes('REWRITE_SYSTEM') && agentSrc.includes('stripTone(base, tone).text || first.text || fallbackText('))
+assert.ok(/s\.kind === 'final' && !answerViolations\(s\.text, seen, o\.question\)\.length\) base = s\.text/.test(agentSrc))
+assert.ok(agentSrc.includes("final-only call") && agentSrc.includes('if (toolFailed && evidenceCount(ev) === 0) return { text: LOOKUP_FAILED'))
+assert.ok(!agentSrc.includes('NO_EVIDENCE')) // 근거 0건이어도 모델 답을 쓴다(고정 "근거 없음" 반환 없음)
+const clientSrc = readFileSync(new URL('../app/ask/ask-client.tsx', import.meta.url), 'utf8')
+assert.ok(!clientSrc.includes('근거 보기') && !clientSrc.includes('근거 없음') && !/하지 못했습니다|실패했습니다|확인 불가/.test(clientSrc))
+
 console.log('ask-selftest ok')

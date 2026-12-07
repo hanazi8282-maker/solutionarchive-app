@@ -38,9 +38,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
     }
   }
 
-  return (
-    <PubShell theme="light" footerNote="답은 보유한 사례와 후기, 점검 규칙을 근거로 합니다. 결과는 판단 재료이고, 결정은 대표님이 합니다.">
-      <AskClient key={c ?? 'new'} conversations={conversations} initialMessages={messages} initialId={conversationId} loadError={loadError} />
-    </PubShell>
-  )
+  // 화면 전체를 쓰는 작업 화면이라 PubShell(본문 프레임·바닥글) 없이 렌더한다. 바닥글의 고지 한 줄은 첫 화면 칩 아래로 옮겼다.
+  return <AskClient key={c ?? 'new'} conversations={conversations} initialMessages={messages} initialId={conversationId} loadError={loadError} />
+
 }

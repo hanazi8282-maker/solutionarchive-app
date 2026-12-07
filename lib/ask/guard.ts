@@ -14,9 +14,14 @@ export const QUESTION_MAX = 800
 export const ANSWER_MAX = 1500
 export const DEFAULT_HOURLY_LIMIT = 20
 
-export const NO_EVIDENCE = '근거 없음. 보유한 사례, 후기, 생존 가능성 규칙에서 이 질문의 근거를 찾지 못했습니다. 업종, 고객, 가격 방식을 넣어 다시 물어봐 주십시오.'
-export const LOOKUP_FAILED = '근거를 확인하지 못했습니다. 조회에 실패해 답을 만들지 않았습니다. 잠시 뒤 다시 시도해 주십시오.'
-export const UNSAFE_ANSWER = '답을 정리하지 못했습니다. 근거만으로 말할 수 있는 문장을 만들지 못했습니다. 아래 근거 보기를 확인하시거나 질문을 더 좁혀 주십시오.'
+// 고정 안내문 — 우리 쪽 부족함을 말하지 않고 다음 행동만 안내한다(toneViolations 0건을 셀프테스트가 고정).
+export const NO_EVIDENCE = '업종, 주 고객, 지금 고민하는 결정을 한 문장씩 적어 주세요. 그 내용에 맞춰 이번 주에 할 일을 바로 정리해 드리겠습니다.'
+export const LOOKUP_FAILED = '잠시 후 다시 시도해 주세요. 같은 질문을 그대로 다시 보내시면 됩니다.'
+export const UNSAFE_ANSWER = '정하려는 결정 하나를 한 문장으로 좁혀 다시 보내 주세요. 예를 들어 첫 유료 요금제를 월 구독으로 할지처럼 적어 주시면 바로 쓸 수 있는 권고를 드리겠습니다.'
+
+/** 모델 답을 끝내 못 받았을 때의 고정 안내. 조회가 실패했고 근거도 없으면 다시 시도, 근거가 있거나 답이 거절됐으면 좁혀 묻기, 그 밖은 구체화 요청. */
+export const fallbackText = (evidence: number, toolFailed: boolean, rejected: boolean) =>
+  toolFailed && !evidence ? LOOKUP_FAILED : evidence || rejected ? UNSAFE_ANSWER : NO_EVIDENCE
 
 export type Evidence = {
   cases: { name: string; what: string | null }[]
@@ -121,7 +126,76 @@ export function answerViolations(answer: string, seen: string, question: string)
     else if (quoteLang(quote) !== 'ko') hits.push('외국어 원문 인용 금지')
     else if (!squash(`${seen}\n${question}`).includes(quote)) hits.push('근거에 없는 인용 금지')
   }
+  if (inventedNames(answer, seen, question).length) hits.push('근거에 없는 이름 금지')
   return [...new Set(hits)]
+}
+
+// 회사·제품 이름 지어내기 검사 — 라틴 문자 고유명사만 본다. 한글로 쓴 이름(예: 회사명을 한글로 음차)은 못 잡는다.
+// 대문자가 섞인 낱말이 질문·근거에 없고, 일반 용어도 4자 이하 대문자 약어도 아니면 걸린다.
+const GENERIC_LATIN = new Set(['saas', 'app', 'web', 'email', 'beta', 'free', 'pro', 'plus', 'premium', 'basic', 'starter', 'team', 'business',
+  'enterprise', 'trial', 'onboarding', 'landing', 'pricing', 'freemium', 'growth', 'churn'])
+export function inventedNames(answer: string, seen: string, question: string): string[] {
+  const known = `${seen}\n${question}`.toLowerCase()
+  const words = answer.match(/[A-Za-z][A-Za-z0-9]*(?:[.&'-][A-Za-z0-9]+)*/g) ?? []
+  return [...new Set(words.filter((w) => /[A-Z]/.test(w)
+    && !(w.length <= 4 && w === w.toUpperCase()) // MRR·CTA·B2B 같은 약어
+    && !GENERIC_LATIN.has(w.toLowerCase()) && !known.includes(w.toLowerCase())))]
+}
+
+// 받침이 ㅆ 인 음절 전부(했·렸·봤…) — 과거 시제 "~었을" 자리.
+const PAST = Array.from({ length: 11172 }, (_, i) => i).filter((i) => i % 28 === 20).map((i) => String.fromCharCode(0xac00 + i)).join('').replace('있', '') // "효과가 있을 것 같습니다"는 앞일 짐작
+// 답변 말투 — 우리 쪽 부족함·얼버무림. 능력의 "~할 수 있습니다"는 걸지 않는다("일/있을 수 있습니다", "수도 있습니다"만).
+const TONE_BANNED: [string, RegExp][] = [
+  ['부족합니다', /부족합니다/],
+  ['찾지 못', /찾지\s?못/],
+  ['확인할 수 없', /확인할\s?수\s?없/],
+  ['제한적', /제한적/],
+  ['한계', /한계/],
+  ['데이터가 적', /데이터가\s?적/],
+  ['근거가 약', /근거가\s?약/],
+  ['추측입니다', /추측입니다/],
+  ['가정', /가정입니다|가정하면/],
+  ['단정할 수 없', /단정할\s?수\s?없/],
+  ['불확실', /불확실/],
+  ['~일 수 있습니다', /(?:일|있을|없을|했을|였을|됐을|되었을)\s+수\s?있|수도\s?있/],
+  ['가능성이 있습니다', /가능성이\s?있/],
+  ['~로 보입니다', /로\s?보입니다/],
+  ['지난 일 짐작', new RegExp(`[${PAST}]을\\s?것\\s?같`)], // 올렸을·했을·봤을 것 같습니다
+  ['자료 없음', /(?:자료|근거|사례|데이터|정보|후기)[^.!?\n]{0,20}없(?:습니다|어요|음|다)/],
+]
+const NO_CASE_LINK = /비슷한\s?(?:상황|사례)/
+const LIKELY = /것\s?같습니다/g
+export const LIKELY_MAX = 3
+export type ToneOpts = { noCases?: boolean }
+
+const toneHits = (s: string, o: ToneOpts) => [
+  ...TONE_BANNED.filter(([, re]) => re.test(s)).map(([label]) => label),
+  ...(o.noCases && NO_CASE_LINK.test(s) ? ['조회한 사례 없이 사례 연결'] : []),
+]
+
+/** 답변 본문의 말투 위반 이름들. 비었으면 통과. */
+export function toneViolations(text: string, o: ToneOpts = {}): string[] {
+  const hits = toneHits(text, o)
+  if ((text.match(LIKELY) ?? []).length > LIKELY_MAX) hits.push(`"것 같습니다" ${LIKELY_MAX}회 초과`)
+  return [...new Set(hits)]
+}
+
+/** 위반 문장만 뺀다(줄·목록 기호는 지킨다). "것 같습니다"는 앞의 3번까지만 남긴다. removed = 뺀 문장. */
+export function stripTone(text: string, o: ToneOpts = {}): { text: string; removed: string[] } {
+  const removed: string[] = []
+  let likely = 0
+  const lines = text.split('\n').flatMap((line) => {
+    const [, mark = '', rest = ''] = line.match(/^(\s*(?:[-*•]|\d{1,2}[.)])\s+)?(.*)$/) ?? []
+    if (!rest.trim()) return [line]
+    const kept = rest.split(/(?<=[.!?。])\s+/).filter((s) => {
+      const n = (s.match(LIKELY) ?? []).length
+      if (toneHits(s, o).length || (n && likely + n > LIKELY_MAX)) { removed.push(s.trim()); return false }
+      likely += n
+      return true
+    })
+    return kept.length ? [mark + kept.join(' ')] : []
+  })
+  return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), removed }
 }
 
 /** 화면에 낼 수 있는 원문 조각인가 — 한국어이고 130자 이내. 아니면 null(자르지 않는다). */

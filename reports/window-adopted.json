@@ -8339,6 +8339,138 @@
       "status": "pending",
       "reason": "blocked",
       "pending_since": "2026-12-06T03:22:31.556Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:1526599295",
+      "label": "payments_billing_accounting:gb|Addictive Accounting",
+      "anchor_ref": "kr:1526599295",
+      "sort": "mostRecent",
+      "new_per_request": 23,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:1526599295",
+      "label": "payments_billing_accounting:ca|Addictive Accounting",
+      "anchor_ref": "kr:1526599295",
+      "sort": "mostRecent",
+      "new_per_request": 10,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:345338910",
+      "label": "payments_billing_accounting:gb|EasyBooks Invoices, Accounting",
+      "anchor_ref": "us:345338910",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:345338910",
+      "label": "payments_billing_accounting:ca|EasyBooks Invoices, Accounting",
+      "anchor_ref": "us:345338910",
+      "sort": "mostRecent",
+      "new_per_request": 42,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:345338910",
+      "label": "payments_billing_accounting:au|EasyBooks Invoices, Accounting",
+      "anchor_ref": "us:345338910",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "in:345338910",
+      "label": "payments_billing_accounting:in|EasyBooks Invoices, Accounting",
+      "anchor_ref": "us:345338910",
+      "sort": "mostRecent",
+      "new_per_request": 50,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ie:345338910",
+      "label": "payments_billing_accounting:ie|EasyBooks Invoices, Accounting",
+      "anchor_ref": "us:345338910",
+      "sort": "mostRecent",
+      "new_per_request": 8,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "nz:345338910",
+      "label": "payments_billing_accounting:nz|EasyBooks Invoices, Accounting",
+      "anchor_ref": "us:345338910",
+      "sort": "mostRecent",
+      "new_per_request": 9,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "za:345338910",
+      "label": "payments_billing_accounting:za|EasyBooks Invoices, Accounting",
+      "anchor_ref": "us:345338910",
+      "sort": "mostRecent",
+      "new_per_request": 24,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "gb:579198489",
+      "label": "booking_scheduling_forms:gb|Schedulista Appointments",
+      "anchor_ref": "kr:579198489",
+      "sort": "mostRecent",
+      "new_per_request": 14,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "ca:579198489",
+      "label": "booking_scheduling_forms:ca|Schedulista Appointments",
+      "anchor_ref": "kr:579198489",
+      "sort": "mostRecent",
+      "new_per_request": 23,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
+    },
+    {
+      "source_key": "appstore",
+      "product_ref": "au:579198489",
+      "label": "booking_scheduling_forms:au|Schedulista Appointments",
+      "anchor_ref": "kr:579198489",
+      "sort": "mostRecent",
+      "new_per_request": 6,
+      "status": "pending",
+      "reason": "blocked",
+      "pending_since": "2026-12-07T03:40:25.782Z"
     }
   ]
 }

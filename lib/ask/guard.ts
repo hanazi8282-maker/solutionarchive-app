@@ -60,7 +60,9 @@ const MECHANISM_ALIAS: Record<string, string> = {
   '광고': 'paid-ads', ads: 'paid-ads', '유닛이코노믹스': 'unit-economics', '단위경제': 'unit-economics',
   '수요-부재': 'no-market-need', '시장-수요': 'no-market-need', '현금-고갈': 'ran-out-of-cash', '자본-소진': 'ran-out-of-cash',
 }
+// 모델이 배열로 보내면({"mechanism":["pricing","subscription"]}) 허용 값에 맞는 첫 원소를 쓴다.
 const pick = (v: unknown, list: readonly string[], alias: Record<string, string>): string | null => {
+  if (Array.isArray(v)) { for (const x of v) { const hit = pick(x, list, alias); if (hit) return hit } return null }
   if (typeof v !== 'string' || !v.trim()) return null
   const k = key(v)
   return list.find((x) => key(x) === k) ?? alias[k] ?? null
@@ -75,7 +77,7 @@ export function fixCaseArgs(args: Record<string, unknown>): CaseArgsFix {
   // 칸을 바꿔 넣은 경우 — category 에 메커니즘 값, mechanism 에 분류 값.
   if (!category && !mechanism) { category = pick(args.mechanism, CATEGORIES, CATEGORY_ALIAS); mechanism = pick(args.category, MECHANISMS, MECHANISM_ALIAS) }
   if (!category && !mechanism) return { ok: false }
-  const was = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 30) : '')
+  const was = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 30) : Array.isArray(v) ? v.filter((x) => typeof x === 'string').join(', ').slice(0, 30) : '')
   const parts: string[] = []
   if (category && was(args.category) !== category) parts.push(`분류 “${was(args.category) || was(args.mechanism)}” → ${category}`)
   if (mechanism && was(args.mechanism) !== mechanism) parts.push(`방식 “${was(args.mechanism) || was(args.category)}” → ${mechanism}`)
@@ -170,11 +172,20 @@ const TONE_BANNED: [string, RegExp][] = [
 const NO_CASE_LINK = /비슷한\s?(?:상황|사례)/
 const LIKELY = /것\s?같습니다/g
 export const LIKELY_MAX = 3
-export type ToneOpts = { noCases?: boolean }
+export type ToneOpts = { noCases?: boolean; question?: string }
+
+// 내부 사정 노출 — 조회·도구·분류 이름, 찾지 못한 것. 따옴표 안(후기 인용)과 대표님 질문에 있는 낱말은 걸지 않는다.
+const INTERNAL = /조회|맞는\s?것이\s?없|담은\s?글은\s?아|\b(?:mechanism|category|segment|signal|get_viability_rules|search_cases|search_voc|pain|demand|objection)\b|\b[a-z]+(?:-[a-z]+)+\b/gi
+const QUOTED = /[“"「『][^”"」』]*[”"」』]/g
+const leaksInternal = (s: string, question = '') => {
+  const q = question.toLowerCase()
+  return (s.replace(QUOTED, '').match(INTERNAL) ?? []).some((w) => !q.includes(w.toLowerCase()))
+}
 
 const toneHits = (s: string, o: ToneOpts) => [
   ...TONE_BANNED.filter(([, re]) => re.test(s)).map(([label]) => label),
   ...(o.noCases && NO_CASE_LINK.test(s) ? ['조회한 사례 없이 사례 연결'] : []),
+  ...(leaksInternal(s, o.question) ? ['내부 사정 노출'] : []),
 ]
 
 /** 답변 본문의 말투 위반 이름들. 비었으면 통과. */

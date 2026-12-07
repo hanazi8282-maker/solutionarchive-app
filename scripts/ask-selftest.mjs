@@ -131,4 +131,22 @@ const clientSrc = readFileSync(new URL('../app/ask/ask-client.tsx', import.meta.
 assert.ok(clientSrc.includes('근거 보기') && clientSrc.includes('if (!evidenceCount(ev)) return null') && clientSrc.includes('<EvidenceView ev={m.evidence} />'))
 assert.ok(!clientSrc.includes('근거 없음') && !/표시하지 않습니다|표시할 수 없는|하지 못했습니다|실패했습니다|확인 불가/.test(clientSrc))
 
+// 3차 평가: 배열 인자 수용(허용 값에 맞는 첫 원소), 내부 사정 노출 문장은 다시 쓰기·빼기 경로.
+const arr = fixCaseArgs({ mechanism: ['pricing', 'subscription'] })
+assert.deepEqual(arr.args, { category: null, mechanism: 'pricing' })
+assert.equal(arr.changed, '방식 “pricing, subscription” → pricing')
+assert.deepEqual(validateAskArgs('search_cases', arr.args), { category: null, mechanism: 'pricing' })
+assert.deepEqual(fixCaseArgs({ category: ['SaaS'], mechanism: ['아무말', '구독'] }).args, { category: 'SaaS', mechanism: 'subscription' })
+assert.deepEqual(fixCaseArgs({ mechanism: ['아무말'] }), { ok: false })
+for (const t of ['조회한 사례 중 맞는 것이 없어 일반 원칙으로 답합니다.', '1인 SaaS 실패 사례는 조회되지 않았고, 구조가 비슷한 사례로 정리합니다.',
+  '사례 조회는 category를 SaaS, mechanism을 outcompeted나 niche-vertical로 맞춰 다시 해 보세요.',
+  '고객 확보 경로가 없는 이유를 mechanism distribution-weak 사례로 조회해 보세요.', '환불·정산 점검 질문을 get_viability_rules로 조회하는 편이 효과적입니다.',
+  '조회된 후기는 사용자 글 두 건이며, 성공 방법을 담은 글은 아닙니다.', '고객 후기에서 요청(demand) 글을 조회해 우선순위를 정하세요.',
+  '수집한 글 중 맞는 것이 없습니다.', '이 글은 성공 방법을 담은 글은 아닙니다.', 'freemium-plg 방식을 쓰세요.']) assert.ok(toneViolations(t).some((h) => h === '내부 사정 노출'), t)
+for (const t of ['한 사용자는 “결제 내역 조회가 느리다”라고 썼습니다.', '가나소프트는 월 구독 방식을 씁니다.', '이번 주에 해지한 고객 세 명에게 이유를 물어보세요.'])
+  assert.deepEqual(toneViolations(t), [], t)
+assert.deepEqual(toneViolations('mechanism 값은 pricing 으로 두세요.', { question: 'mechanism 이 뭡니까?' }), []) // 질문에 있는 낱말은 되받을 수 있다
+assert.ok(agentSrc.indexOf('const fix = fixCaseArgs(s.args)') < agentSrc.indexOf('called.add(sig)')) // 거절한 호출은 called 에 안 들어간다
+assert.ok(agentSrc.includes('JSON.stringify(toolArgs)') && agentSrc.includes('!tried && !nudged') && agentSrc.includes('question: o.question'))
+
 console.log('ask-selftest ok')

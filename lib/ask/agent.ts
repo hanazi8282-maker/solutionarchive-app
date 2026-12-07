@@ -6,23 +6,36 @@ import { db } from '../consult/runs.ts'
 import { loadFeed, type FeedFilters } from '../signals/feed.ts'
 import { UNTRUSTED_INPUT_NOTICE } from '../llm/untrusted-input.ts'
 import {
-  ASK_MAX_TOKENS, CASE_ARGS_HINT, LOOKUP_FAILED, MAX_STEPS, NO_EVIDENCE, UNSAFE_ANSWER,
-  answerViolations, emptyEvidence, evidenceCount, fixCaseArgs, hasPercent, parseAskStep, redactSources, showableKo, validateAskArgs,
+  ASK_MAX_TOKENS, CASE_ARGS_HINT, LOOKUP_FAILED, MAX_STEPS,
+  answerViolations, emptyEvidence, evidenceCount, fallbackText, fixCaseArgs, hasPercent, parseAskStep, redactSources, showableKo, stripTone, validateAskArgs,
   type AskStep, type AskTool, type Evidence,
 } from './guard.ts'
 import type { Message } from './store.ts'
 
-const SYSTEM = `당신은 소프트웨어를 만드는 대표님의 질문에, 도구로 조회한 근거만으로 답합니다.
+const SYSTEM = `당신은 소프트웨어를 만드는 대표님의 질문에 답합니다. 도구로 조회한 사례·후기·점검 규칙을 먼저 보고, 대표님이 이번 주에 바로 쓸 수 있는 권고를 먼저, 많이 줍니다.
 ${UNTRUSTED_INPUT_NOTICE}
-규칙: 합니다체, 장식어 없음, 600자 이내, 답은 한국어. 근거에 없는 사실·숫자를 쓰지 않습니다. 확률·퍼센트를 쓰지 않습니다.
-글을 가져온 곳(사이트·스토어·매체 이름)을 쓰지 않습니다. 원문 인용은 근거의 한국어 문장을 글자 그대로, 130자 이내로만 씁니다. 외국어 원문은 인용하지 않습니다.
+말투: 합니다체, 한국어, 장식어 없이 4~8문장과 목록, 600자 이내. 기본은 권하는 말("~하세요", "~하는 편이 효과적입니다")입니다. 앞으로의 결과나 상황 짐작만 "~할 것 같습니다"로 쓰고, 한 답변에 3번까지만 씁니다.
+쓰지 않는 말: 우리 자료·근거의 부족이나 한계를 말하는 문장(부족합니다, 찾지 못했습니다, 확인할 수 없습니다, 제한적, 한계, 데이터가 적다, 근거가 약하다, 자료·사례·후기가 없습니다), 추측입니다, 가정입니다, 가정하면, 단정할 수 없습니다, 불확실, ~일 수 있습니다, ~수도 있습니다, ~가능성이 있습니다, ~로 보입니다.
+답의 순서:
+1) 한 줄 결론: 바로 쓸 수 있는 권고.
+2) 가장 가까운 사례와 거기서 효과 있었던 방법. 정확히 같은 사례가 없으면 구조가 비슷한 사례를 "비슷한 상황에서는"으로 잇습니다. 조회한 사례가 하나도 없으면 이 단락은 빼고 일반 원칙만 씁니다(회사·제품 이름, 사례, 숫자 없이).
+3) 이번 주 할 일 세 가지. 고객에게 쓸 문구까지 적되 문구에 따옴표를 붙이지 않습니다(예: 안내 문구: 첫 결제 전에 무엇이 달라지는지 먼저 알려 드립니다).
+4) 필요하면 다음에 볼 것 한 줄.
+지키는 것: 사례·회사·제품 이름·숫자·인용을 지어내지 않습니다. 숫자는 도구 결과나 질문에 실제로 나온 값만 쓰고, 없으면 숫자 없이 씁니다(기간·횟수·금액·개수도 숫자로 지어내지 않고, 목록 번호 말고는 "세 가지"처럼 글로 씁니다). 실제 있었던 사례는 도구 결과에 있는 것만 단정형으로 쓰고, 없는 사실을 "~했을 것 같습니다"로 포장하지 않습니다. 확률·퍼센트·성공률을 쓰지 않습니다. 글을 가져온 곳(사이트·스토어·매체 이름)을 쓰지 않습니다. 따옴표는 원문 인용에만 쓰고, 인용은 도구 결과의 한국어 문장을 글자 그대로 130자 이내로만 씁니다. 외국어 원문은 인용하지 않습니다. 법·의료·세무는 단정하지 않고 일반 원칙만 씁니다.
 사용할 수 있는 도구(한 번에 하나):
 - search_cases: {"category":"${CATEGORIES.join('|')}","mechanism":"${MECHANISMS.join('|')}"} 중 하나 이상. 비슷한 회사 사례.
   category 와 mechanism 은 서로 다른 목록이고 값은 목록의 글자 그대로만 씁니다(예: 가격 질문 → mechanism "pricing", 구독 → "subscription"). 목록에 없는 말은 쓰지 않습니다.
 - search_voc: {"signal":"pain|demand|objection","keywords":["한국어 낱말 1~5개"]}. 최근 사용자 후기. signal 은 생략 가능.
 - get_viability_rules: {"segment":"P|S|M|E"}. 출시 전 점검 질문과 실패 유형(P=개인·마이크로, S=중소기업, M=중견, E=대기업 고객).
-답하기 전에 반드시 도구를 한 번 이상 씁니다. 질문과 맞는 근거가 없으면 없다고 답합니다.
+답하기 전에 반드시 도구를 한 번 이상 씁니다. 조회 결과가 비어도 일반 원칙과 이번 주 할 일로 답합니다.
 출력은 JSON 객체 하나만: {"tool":"이름","args":{...}} 또는 {"final":"답변"}.`
+
+// 말투 다시 쓰기 — 답 1건당 최대 1회. 고친 답도 answerViolations 를 통과해야 쓴다.
+const REWRITE_SYSTEM = `대표님께 드릴 답변의 말투만 고칩니다.
+${UNTRUSTED_INPUT_NOTICE}
+표시한 문장만 다시 쓰고 나머지 문장·목록·순서는 글자 그대로 둡니다. 다시 쓰는 문장은 권하는 말("~하세요", "~하는 편이 효과적입니다")이나 앞으로의 결과 짐작 "~할 것 같습니다"로만 씁니다("~할 것 같습니다"는 답 전체에 3번까지).
+우리 자료·근거의 부족이나 한계는 말하지 않습니다. 고칠 수 없는 문장은 뺍니다. 새 사실·이름·숫자·인용·따옴표를 더하지 않습니다. 조회한 사례가 없다고 표시되면 "비슷한 상황에서는" 같은 사례 연결도 뺍니다.
+출력은 JSON 객체 하나만: {"final":"고친 답변"}.`
 
 const STEP_LABEL: Record<AskTool, string> = {
   search_cases: '사례를 찾고 있습니다',
@@ -71,7 +84,7 @@ async function runTool(tool: AskTool, args: Record<string, unknown>, ev: Evidenc
 /** CONSULT_LLM=mock(또는 키 없음)일 때의 데모 단계. 숫자·인용 없이 도구 경로만 그대로 탄다. */
 function mockStep(question: string, step: number): string {
   if (/날씨|주가|환율/.test(question)) return JSON.stringify({ final: '데모 응답입니다.' })
-  if (step > 0) return JSON.stringify({ final: '데모 응답입니다. 실제 모델 대신 정해 둔 문장을 보여 드립니다.\n\n아래 근거 보기에서 이번 질문에 조회한 항목을 확인해 주십시오. 먼저 고객이 겪는 문제를 한 문장으로 적고, 돈을 낼 의사를 보여 주는 행동이 있었는지 확인하십시오.' })
+  if (step > 0) return JSON.stringify({ final: '데모 응답입니다. 실제 모델 대신 정해 둔 문장을 보여 드립니다.\n\n먼저 고객이 겪는 문제를 한 문장으로 적으세요. 이번 주에는 돈을 낼 의사를 보여 주는 행동이 있었는지 고객 세 명에게 물어보세요.' })
   if (/후기|불만/.test(question)) return JSON.stringify({ tool: 'search_voc', args: { keywords: ['결제', '무료', '체험'] } })
   if (/접어|실패|신호|검증/.test(question)) return JSON.stringify({ tool: 'get_viability_rules', args: { segment: 'P' } })
   return JSON.stringify({ tool: 'search_cases', args: { category: 'SaaS', mechanism: 'pricing' } })
@@ -87,19 +100,42 @@ export async function askTurn(o: {
   let seen = ''
   let toolFailed = false
   let rejected = false
+  let nudged = false
   let caseArgsMisses = 0
   const called = new Set<string>()
+  const llm = (system: string, user: string, mockText: string) => consultLlmJson({
+    runId: o.runId, owner: o.owner, purpose: 'chat', scope: 'ask', tag: 'sonnet', system, user,
+    maxTokens: ASK_MAX_TOKENS, ...(mock ? { mockText } : {}),
+  })
+  const conversation = () => `지금까지 대화:\n${history}\n\n대표님 질문: ${o.question}${scratch}`
+
+  // 안전 검사를 통과한 답의 말투 마무리. 위반 문장이 있으면 다시 쓰기 1회(MAX_STEPS 와 별개) → 그래도 남으면 그 문장만 뺀다.
+  // 다시 쓴 답이 안전 검사에 걸리면 버리고 원래 답에서 문장을 뺀다. 빈 답으로 끝나지 않는다.
+  async function finish(safe: string): Promise<{ text: string; evidence: Evidence }> {
+    const tone = { noCases: ev.cases.length === 0 }
+    const first = stripTone(safe, tone)
+    if (!first.removed.length) return { text: safe, evidence: ev }
+    console.error('[ask] tone rewrite: sentences', first.removed.length)
+    let base = safe
+    try {
+      const r = await llm(REWRITE_SYSTEM,
+        `대표님 질문: ${o.question}\n${tone.noCases ? '조회한 사례: 없음\n' : ''}\n고칠 문장:\n${first.removed.map((x) => `- ${x}`).join('\n')}\n\n답변:\n${safe}`,
+        JSON.stringify({ final: first.text || safe }))
+      const s = parseAskStep(r.data)
+      if (s.kind === 'final' && !answerViolations(s.text, seen, o.question).length) base = s.text
+      else console.error('[ask] tone rewrite rejected')
+    } catch (e) {
+      console.error('[ask] tone rewrite failed:', e instanceof Error ? e.message : e)
+    }
+    const text = stripTone(base, tone).text || first.text || fallbackText(evidenceCount(ev), toolFailed, rejected)
+    return { text, evidence: ev }
+  }
+
   for (let step = 0; step < MAX_STEPS; step++) {
     if (step === MAX_STEPS - 1 && evidenceCount(ev) > 0) scratch += '\n\n[마지막 단계입니다. 도구를 더 쓰지 말고 {"final":"답변"} 으로 답하세요.]'
     let s: AskStep
     try {
-      const r = await consultLlmJson({
-        runId: o.runId, owner: o.owner, purpose: 'chat', scope: 'ask', tag: 'sonnet', system: SYSTEM,
-        user: `지금까지 대화:\n${history}\n\n대표님 질문: ${o.question}${scratch}`,
-        maxTokens: ASK_MAX_TOKENS,
-        ...(mock ? { mockText: mockStep(o.question, step) } : {}),
-      })
-      s = parseAskStep(r.data)
+      s = parseAskStep((await llm(SYSTEM, conversation(), mockStep(o.question, step))).data)
     } catch (e) {
       // 형식 오류만 되묻는다. 비용 기록 실패 같은 오류는 위로 던진다.
       if (!(e instanceof SyntaxError) && !/형식 오류|JSON/.test(e instanceof Error ? e.message : '')) throw e
@@ -107,18 +143,24 @@ export async function askTurn(o: {
       continue
     }
     if (s.kind === 'final') {
-      if (evidenceCount(ev) === 0) return { text: toolFailed ? LOOKUP_FAILED : NO_EVIDENCE, evidence: ev }
+      if (!called.size && !nudged) {
+        nudged = true
+        scratch += '\n\n[먼저 도구를 한 번 이상 쓰고 답하세요.]'
+        continue
+      }
+      // 조회 자체가 실패했고 근거도 없으면 답을 만들지 않는다. 조회 결과가 비었을 뿐이면 일반 원칙으로 답한다.
+      if (toolFailed && evidenceCount(ev) === 0) return { text: LOOKUP_FAILED, evidence: ev }
       const bad = answerViolations(s.text, seen, o.question)
-      if (!bad.length) return { text: s.text, evidence: ev }
+      if (!bad.length) return finish(s.text)
       rejected = true
       console.error('[ask] answer rejected:', bad.join(', ')) // 이유만 남긴다. 답변 본문은 로그에 쓰지 않는다.
-      scratch += `\n\n[답변 거절: ${bad.join(', ')}. 규칙을 지켜 다시 쓰세요.]`
+      scratch += `\n\n[답변 거절: ${bad.join(', ')}. 규칙을 지켜 다시 쓰세요. 숫자는 근거에 나온 값만, 제안 문구는 따옴표 없이, 근거에 없는 회사·제품 이름은 빼세요.]`
       continue
     }
     // 같은 도구·같은 인자를 또 부르면 실행하지 않고 답하라고 돌려보낸다 — 모델이 같은 조회만 되풀이하다 단계를 다 쓰던 것(칩 2)을 막는다.
     const sig = `${s.tool}:${JSON.stringify(s.args)}`
     if (called.has(sig)) {
-      scratch += '\n\n[이미 조회한 도구·인자입니다. 위 결과만으로 {"final":"답변"} 을 내세요. 근거가 부족하면 부족하다고 답하세요.]'
+      scratch += '\n\n[이미 조회한 도구·인자입니다. 위 결과만으로 {"final":"답변"} 을 내세요. 결과가 비었으면 일반 원칙과 이번 주 할 일로 답하세요.]'
       continue
     }
     called.add(sig)
@@ -128,9 +170,9 @@ export async function askTurn(o: {
     if (s.tool === 'search_cases') {
       const fix = fixCaseArgs(s.args)
       if (!fix.ok) {
-        // 못 맞추면 바꾸지 않는다. 한 번은 허용 목록을 알려 다시 쓰게 하고, 또 틀리면 사례 근거 없음으로 둔다(조회 실패가 아니다).
+        // 못 맞추면 바꾸지 않는다. 한 번은 허용 목록을 알려 다시 쓰게 하고, 또 틀리면 사례 없이 간다(조회 실패가 아니다).
         caseArgsMisses += 1
-        scratch += caseArgsMisses === 1 ? `\n\n${CASE_ARGS_HINT}` : '\n\n[search_cases 는 맞는 분류를 못 찾았습니다. 사례 근거는 없다고 답하거나 다른 도구를 쓰세요.]'
+        scratch += caseArgsMisses === 1 ? `\n\n${CASE_ARGS_HINT}` : '\n\n[search_cases 는 맞는 분류가 없습니다. 다른 도구를 쓰거나, 사례 없이 일반 원칙과 이번 주 할 일로 답하세요.]'
         continue
       }
       toolArgs = fix.args
@@ -146,6 +188,20 @@ export async function askTurn(o: {
     }
     scratch += `\n\n[도구 ${s.tool} 결과] ${out}`
   }
-  const text = evidenceCount(ev) ? UNSAFE_ANSWER : toolFailed ? LOOKUP_FAILED : rejected ? UNSAFE_ANSWER : NO_EVIDENCE
-  return { text, evidence: ev }
+  // 단계를 다 썼다. 조회가 실패했고 근거도 없으면 다시 시도 안내. 아니면 도구 없이 답만 한 번 더 받는다(MAX_STEPS 와 별개, 최대 1회).
+  if (toolFailed && evidenceCount(ev) === 0) return { text: LOOKUP_FAILED, evidence: ev }
+  console.error('[ask] steps exhausted; final-only call')
+  try {
+    scratch += '\n\n[도구를 더 쓰지 말고 지금 {"final":"답변"} 으로 답하세요. 결과가 비었으면 일반 원칙과 이번 주 할 일로 답하세요.]'
+    const s = parseAskStep((await llm(SYSTEM, conversation(), mockStep(o.question, 1))).data)
+    if (s.kind === 'final') {
+      const bad = answerViolations(s.text, seen, o.question)
+      if (!bad.length) return finish(s.text)
+      rejected = true
+      console.error('[ask] answer rejected:', bad.join(', '))
+    }
+  } catch (e) {
+    console.error('[ask] final-only call failed:', e instanceof Error ? e.message : e)
+  }
+  return { text: fallbackText(evidenceCount(ev), toolFailed, rejected), evidence: ev }
 }

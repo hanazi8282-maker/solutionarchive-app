@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { QUESTION_MAX, evidenceCount, type Evidence } from '@/lib/ask/guard'
 import type { Conversation, Message } from '@/lib/ask/store'
-import { IconArrowRight, IconChevronDown, IconX } from '../_pub/icons'
+import { IconChevron, IconClock, IconClose, IconDrawer, IconEnter, IconMenu, IconPlus, IconTrend, IconWarn, SaLockup, SaMark } from './brand'
 
 const CHIPS = [
   '출시 전에 이 아이디어를 접어야 하는 신호는 무엇입니까?',
@@ -12,46 +12,48 @@ const CHIPS = [
   '첫 유료 고객을 만들기 전에 확인할 실패 유형은 무엇입니까?',
 ]
 
+/** 레일 항목: 로그인한 사용자가 실제로 가는 화면만(최대 2개). 라벨은 그 화면의 이름 그대로. */
+const RAIL = [
+  { href: '/library', label: '케이스 라이브러리', icon: <IconDrawer /> },
+  { href: '/insights', label: '인사이트', icon: <IconTrend /> },
+]
+
 function EvidenceView({ ev }: { ev: Evidence }) {
   if (!evidenceCount(ev)) return null
   return (
     <details className="ask-evidence">
       <summary>
         근거 보기 <span className="ask-muted">사례 {ev.cases.length}건 · 후기 {ev.voc.length}건 · 규칙 {ev.rules.length}건</span>
-        <IconChevronDown />
+        <IconChevron />
       </summary>
-      {ev.searched?.length ? <p className="ask-muted">사례 검색 분류를 바꿨습니다: {ev.searched.join(' · ')}</p> : null}
-      <ul className="ask-cards">
-        {ev.cases.map((c) => (
-          <li key={`c-${c.name}`} className="ask-card"><span className="ask-kind">사례</span><strong>{c.name}</strong><p>{c.what ?? '결정 내용은 외국어 원문이라 표시하지 않습니다.'}</p></li>
-        ))}
-        {ev.voc.map((v) => (
-          <li key={`v-${v.reason}`} className="ask-card"><span className="ask-kind">후기</span><strong>{v.reason}</strong>{v.quote ? <p>“{v.quote}”</p> : <p>원문은 표시할 수 없는 글입니다.</p>}</li>
-        ))}
-        {ev.rules.map((r) => (
-          <li key={`r-${r.title}`} className="ask-card"><span className="ask-kind">규칙</span><strong>{r.title}</strong><p>{r.detail}</p></li>
-        ))}
-      </ul>
+      <div className="ask-evidence-card">
+        {ev.searched?.length ? <p className="ask-muted">사례 검색 분류를 바꿨습니다: {ev.searched.join(' · ')}</p> : null}
+        <ul className="ask-cards">
+          {ev.cases.map((c) => (
+            <li key={`c-${c.name}`} className="ask-card"><span className="ask-kind">사례</span><strong>{c.name}</strong><p>{c.what ?? '결정 내용은 외국어 원문이라 표시하지 않습니다.'}</p></li>
+          ))}
+          {ev.voc.map((v) => (
+            <li key={`v-${v.reason}`} className="ask-card"><span className="ask-kind">후기</span><strong>{v.reason}</strong>{v.quote ? <p>“{v.quote}”</p> : <p>원문은 표시할 수 없는 글입니다.</p>}</li>
+          ))}
+          {ev.rules.map((r) => (
+            <li key={`r-${r.title}`} className="ask-card"><span className="ask-kind">규칙</span><strong>{r.title}</strong><p>{r.detail}</p></li>
+          ))}
+        </ul>
+      </div>
     </details>
   )
 }
 
 function History({ items, current }: { items: Conversation[] | null; current: string | null }) {
-  return (
-    <nav aria-label="최근 대화" className="ask-history">
-      {/* 전체 로드 — 주소만 바꾼 화면에서 눌러도 대화 상태가 확실히 비워진다. */}
-      <a href="/ask" className="pub-btn">새 대화</a>
-      {items === null ? <p className="ask-muted">대화 목록 확인 불가</p>
-        : items.length === 0 ? <p className="ask-muted">아직 대화가 없습니다.</p>
-          : (
-            <ul>
-              {items.map((c) => (
-                <li key={c.id}><a href={`/ask?c=${c.id}`} aria-current={c.id === current ? 'page' : undefined}><span>{c.title}</span></a></li>
-              ))}
-            </ul>
-          )}
-    </nav>
-  )
+  return items === null ? <p className="ask-muted ask-panel-empty">대화 목록 확인 불가</p>
+    : items.length === 0 ? <p className="ask-muted ask-panel-empty">아직 대화가 없습니다.</p>
+      : (
+        <ul className="ask-panel-list">
+          {items.map((c) => (
+            <li key={c.id}><a href={`/ask?c=${c.id}`} aria-current={c.id === current ? 'page' : undefined}><span>{c.title}</span></a></li>
+          ))}
+        </ul>
+      )
 }
 
 export function AskClient({ conversations, initialMessages, initialId, loadError }: {
@@ -67,11 +69,14 @@ export function AskClient({ conversations, initialMessages, initialId, loadError
   const [step, setStep] = useState<string | null>(null) // null = 대기 아님
   const [error, setError] = useState<{ code: string; message: string } | null>(loadError ? { code: 'load', message: loadError } : null)
   const [status, setStatus] = useState('')
-  const sheet = useRef<HTMLDialogElement>(null)
+  const [panel, setPanel] = useState(false)
+  const recent = useRef<HTMLDialogElement>(null)
+  const menu = useRef<HTMLButtonElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const busy = step !== null
   const talking = messages.length > 0
+  const limited = error?.code === 'limit' || error?.code === 'cap'
 
   useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: 'end' }) }, [messages])
 
@@ -131,73 +136,123 @@ export function AskClient({ conversations, initialMessages, initialId, loadError
     }
   }
 
+  // 최근 대화: 1024px 이상은 옆 칸(show, 포커스 안 가둠), 그 아래는 모달 시트(showModal — 포커스 가둠·Esc·뒤 화면 inert 는 브라우저가 한다).
+  function openPanel() {
+    const d = recent.current
+    if (!d || d.open) return
+    if (window.matchMedia('(min-width: 1024px)').matches) { d.show(); menu.current?.focus() } // 옆 칸은 포커스를 옮기지 않는다 — 다음 Tab 이 목록이다
+    else d.showModal()
+    setPanel(true)
+  }
+  const closePanel = () => recent.current?.close() // onClose 가 상태·포커스를 맞춘다
+  useEffect(() => {
+    // 모달은 브라우저가 Esc 를 처리한다. 옆 칸(비모달)은 포커스가 어디 있든 Esc 로 닫는다.
+    if (!panel) return
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && recent.current?.open && !recent.current.matches(':modal')) recent.current.close() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [panel])
+
   const composer = (
-    <form className="ask-composer" onSubmit={(e) => { e.preventDefault(); void send(text) }}>
-      <label htmlFor="ask-input" className="ask-sr">질문</label>
+    <form className="ask-composer" data-limited={limited || undefined} onSubmit={(e) => { e.preventDefault(); void send(text) }}>
+      <label htmlFor="ask-input" className="ask-sr">소프트웨어에게 물어보기</label>
       <textarea
-        id="ask-input" name="question" ref={input} className="pub-field ask-input" rows={talking ? 2 : 4} maxLength={QUESTION_MAX}
-        value={text} placeholder="만들고 있는 소프트웨어에 대해 물어보세요…" autoComplete="off"
+        id="ask-input" name="question" ref={input} className="ask-input" rows={talking ? 1 : 2} maxLength={QUESTION_MAX}
+        value={text} placeholder="만들고 있는 소프트웨어에 대해 물어보세요…" autoComplete="off" disabled={limited}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           // 한글 조합 중의 Enter 는 글자 확정이다 — 전송하지 않는다.
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text) }
         }}
       />
-      <div className="ask-composer-foot">
-        <span className="ask-muted">Enter 전송 · Shift+Enter 줄바꿈</span>
-        <button type="submit" className="pub-btn pub-btn--primary" disabled={busy}>{busy ? '답하는 중…' : '보내기'}<IconArrowRight /></button>
+      <div className="ask-tools">
+        {/* 빈 칸일 때는 모양만 비활성(:placeholder-shown) — 눌러도 "2자 이상" 안내가 나오는 기존 동작을 지킨다. */}
+        <button type="submit" className="ask-send" disabled={busy || limited} aria-label={busy ? '답하는 중…' : '보내기'}><IconEnter /></button>
       </div>
     </form>
   )
 
   const alert = error ? (
-    <div className="ask-alert" role="alert">
-      <strong>{error.code === 'limit' || error.code === 'cap' ? '횟수 초과' : '오류'}</strong>
-      <p>{error.message}</p>
+    <div className="ask-alert" role={limited ? 'status' : 'alert'}>
+      {limited ? <IconClock /> : <IconWarn />}
+      <div className="ask-alert-text"><strong>{limited ? '횟수 초과' : '오류'}</strong> <span>{error.message}</span></div>
     </div>
   ) : null
 
   return (
-    <div className="ask">
-      <aside className="ask-side"><History items={list} current={id} /></aside>
-      <button type="button" className="pub-btn ask-sheet-open" onClick={() => sheet.current?.showModal()}>최근 대화</button>
-      <dialog ref={sheet} className="ask-sheet" aria-label="최근 대화" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
-        <div className="ask-sheet-body">
-          <button type="button" className="pub-btn ask-sheet-close" aria-label="닫기" onClick={() => sheet.current?.close()}><IconX /></button>
+    <div className="ask" data-panel={panel ? 'open' : undefined}>
+      <nav className="ask-rail" aria-label="주 메뉴">
+        <a className="ask-rail-logo" href="/ask" aria-label="Solution Archive, 새 대화"><SaMark size={28} /></a>
+        <ul className="ask-rail-list">
+          {/* 전체 로드 — 주소만 바꾼 화면에서 눌러도 대화 상태가 확실히 비워진다. */}
+          <li><a className="ask-rail-item" href="/ask" aria-current={talking ? undefined : 'page'}><span className="ask-rail-box"><IconPlus /></span><span className="ask-rail-label">새 대화</span></a></li>
+          {RAIL.map((r) => (
+            <li key={r.href}><a className="ask-rail-item" href={r.href}><span className="ask-rail-box">{r.icon}</span><span className="ask-rail-label">{r.label}</span></a></li>
+          ))}
+        </ul>
+      </nav>
+
+      <header className="ask-top">
+        <button ref={menu} type="button" className="ask-icon-btn" aria-controls="ask-recent" aria-expanded={panel}
+          aria-label={panel ? '최근 대화 닫기' : '최근 대화 열기'} onClick={() => (panel ? closePanel() : openPanel())}><IconMenu /></button>
+        {talking ? <div className="ask-top-center"><SaLockup size="sm" /></div> : null}
+      </header>
+
+      <dialog ref={recent} id="ask-recent" className="ask-panel" aria-label="최근 대화"
+        onClose={() => { setPanel(false); menu.current?.focus() }}
+        onClick={(e) => { if (e.target === e.currentTarget) closePanel() }}>
+        <div className="ask-panel-body">
+          <div className="ask-panel-head">
+            <SaLockup size="sm" />
+            <button type="button" className="ask-icon-btn ask-panel-close" aria-label="닫기" onClick={closePanel}><IconClose /></button>
+          </div>
+          <div className="ask-panel-nav">
+            <a href="/ask" className="ask-panel-new"><IconPlus />새 대화</a>
+            {RAIL.map((r) => <a key={r.href} href={r.href} className="ask-panel-link">{r.icon}{r.label}</a>)}
+          </div>
           <History items={list} current={id} />
         </div>
       </dialog>
 
-      <div className={talking ? 'ask-main ask-main--talk' : 'ask-main'}>
+      <main id="ask-stage" className="ask-stage">
         {talking ? (
           <>
-            <h1 className="ask-sr">소프트웨어에게 물어보기</h1>
-            <ol className="ask-log">
-              {messages.map((m, i) => (
-                <li key={i} className={m.role === 'user' ? 'ask-q' : 'ask-a'}>
-                  <span className="ask-sr">{m.role === 'user' ? '내 질문' : '답변'}</span>
-                  {m.content ? <p className="ask-text">{m.content}</p> : (
-                    <div className="ask-wait"><p className="ask-muted">{step ?? ''}…</p><div className="ask-skel" /><div className="ask-skel ask-skel--short" /></div>
-                  )}
-                  {m.role === 'assistant' && m.evidence ? <EvidenceView ev={m.evidence} /> : null}
-                </li>
-              ))}
-            </ol>
-            <div className="ask-dock">{alert}{composer}<div ref={end} /></div>
+            <SaLockup as="h1" size="sm" className="ask-sr" />
+            <div className="ask-thread" role="log" aria-live="polite">
+              <ol className="ask-log">
+                {messages.map((m, i) => {
+                  const live = busy && m.role === 'assistant' && i === messages.length - 1
+                  return (
+                    <li key={i} className={m.role === 'user' ? 'ask-q' : 'ask-a'} aria-busy={live || undefined}>
+                      <span className="ask-sr">{m.role === 'user' ? '내 질문' : '답변'}</span>
+                      {m.content ? <p className="ask-text">{m.content}{live ? <span className="ask-caret" aria-hidden="true" /> : null}</p> : (
+                        <div className="ask-wait"><p className="ask-muted">{step ?? ''}…</p><div className="ask-skel" /><div className="ask-skel" /><div className="ask-skel" /></div>
+                      )}
+                      {m.role === 'assistant' && m.evidence ? <EvidenceView ev={m.evidence} /> : null}
+                    </li>
+                  )
+                })}
+              </ol>
+              {alert}
+              <div ref={end} />
+            </div>
           </>
         ) : (
-          <div className="ask-start">
-            <h1 className="ask-title">소프트웨어에게 물어보기</h1>
-            <p className="ask-lead">사례와 후기, 점검 규칙을 근거로 답합니다. 근거가 없으면 없다고 말합니다.</p>
-            {alert}
-            {composer}
-            <ul className="ask-chips">
-              {CHIPS.map((c) => <li key={c}><button type="button" disabled={busy} onClick={() => void send(c)}>{c}</button></li>)}
-            </ul>
-          </div>
+          <section className="ask-hero">
+            <SaLockup as="h1" size="lg" />
+            <div className="ask-hero-body">
+              {alert}
+              {composer}
+              <ul className="ask-chips" aria-label="예시 질문">
+                {CHIPS.map((c) => <li key={c}><button type="button" className="ask-chip" disabled={busy} onClick={() => void send(c)}><span>{c}</span></button></li>)}
+              </ul>
+              <p className="ask-note">답은 보유한 사례와 후기, 점검 규칙을 근거로 합니다. 결과는 판단 재료이고, 결정은 대표님이 합니다.</p>
+            </div>
+          </section>
         )}
         <p className="ask-sr" role="status">{status}</p>
-      </div>
+      </main>
+      {talking ? <div className="ask-dock">{composer}</div> : null}
     </div>
   )
 }

@@ -168,4 +168,11 @@ for (const t of ['비슷한 상황에서는 가나소프트는 정기 구독 방
   '요금제를 두 단계로 나누는 편이 효과적입니다.']) assert.deepEqual(toneViolations(t, names), [], t)
 assert.ok(agentSrc.includes('caseNames: ev.cases.map((c) => c.name)'))
 
+// 고정 용어 속 숫자는 수치가 아니다(4대보험). 실제 숫자는 그대로 검사한다.
+for (const a of ['4대보험 가입 여부를 먼저 확인하세요.', '4대 보험 신고 일정을 세무사와 맞추세요.', '4대 사회보험 부담을 급여 설계에 넣으세요.'])
+  assert.deepEqual(answerViolations(a, '', '직원 첫 채용 때 세금은?'), [], a)
+for (const a of ['4대의 서버로 시작하세요.', '매출이 4배 늘 것 같습니다.', '보험료를 40만 원으로 잡으세요.', '4대보험과 별도로 3개월 치 운영비를 두세요.'])
+  assert.ok(answerViolations(a, '', '직원 첫 채용 때 세금은?').includes('근거에 없는 숫자 금지'), a)
+assert.ok(answerViolations('전환이 40% 늘었습니다.', '', 'q').includes('확률·퍼센트 표시 금지'))
+
 console.log('ask-selftest ok')

@@ -111,6 +111,8 @@ export const redactSources = (s: string) => s.replace(SOURCE_NAMES, '외부 글'
 export const hasPercent = (s: string) => PERCENT.test(s)
 
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
+// 숫자가 들어 있지만 수치가 아닌 고정 용어. 이것만 빼고 센다 — "4대의 서버"·"4배" 같은 실제 숫자는 그대로 검사한다.
+const FIXED_TERMS = /4대\s?(?:사회\s?)?보험/g
 const numbersIn = (s: string) => (s.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, ''))
 
 /** 모델 답을 화면에 내기 전 검사. 하나라도 걸리면 내지 않는다. seen = 이번 질문에서 모델이 본 근거 글. */
@@ -120,7 +122,7 @@ export function answerViolations(answer: string, seen: string, question: string)
   const q = question.toLowerCase()
   if ((answer.match(SOURCE_NAMES) ?? []).some((n) => !q.includes(n.toLowerCase()))) hits.push('출처 이름 노출 금지')
   const known = new Set(numbersIn(`${question}\n${seen}`))
-  const body = answer.replace(/^\s*\d{1,2}[.)]\s+/gm, '') // 목록 번호는 숫자 주장이 아니다
+  const body = answer.replace(/^\s*\d{1,2}[.)]\s+/gm, '').replace(FIXED_TERMS, '') // 목록 번호·고정 용어는 숫자 주장이 아니다
   if (numbersIn(body).some((n) => !known.has(n))) hits.push('근거에 없는 숫자 금지')
   for (const m of answer.matchAll(/[“"「『]([^”"」』]{12,})[”"」』]/g)) {
     const quote = squash(m[1])

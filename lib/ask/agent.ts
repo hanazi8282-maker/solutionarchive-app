@@ -7,7 +7,7 @@ import { loadFeed, type FeedFilters } from '../signals/feed.ts'
 import { UNTRUSTED_INPUT_NOTICE } from '../llm/untrusted-input.ts'
 import {
   ASK_MAX_TOKENS, CASE_ARGS_HINT, LOOKUP_FAILED, MAX_STEPS,
-  answerViolations, emptyEvidence, evidenceCount, fallbackText, fixCaseArgs, hasPercent, isPromoReason, parseAskStep, redactSources, showableKo, stripTone, validateAskArgs,
+  answerViolations, caseSeed, emptyEvidence, evidenceCount, fallbackText, fixCaseArgs, hasPercent, isPromoReason, parseAskStep, redactSources, retrieveAskCases, showableKo, stripTone, validateAskArgs,
   type AskStep, type AskTool, type Evidence,
 } from './guard.ts'
 import type { Message } from './store.ts'
@@ -50,7 +50,7 @@ const STEP_LABEL: Record<AskTool, string> = {
 }
 
 /** 도구 하나 실행 → 모델에게 보여 줄 값 + 화면 근거 카드에 더할 것. */
-async function runTool(tool: AskTool, args: Record<string, unknown>, ev: Evidence): Promise<unknown> {
+async function runTool(tool: AskTool, args: Record<string, unknown>, ev: Evidence, seed: string): Promise<unknown> {
   if (tool === 'get_viability_rules') {
     const rules = loadViabilityRules()
     // 규칙 파일에는 비율·출처 이름이 섞여 있다 — 점검 질문과 실패 유형의 이름·정의만, 그중 퍼센트 없는 것만 쓴다.
@@ -67,7 +67,7 @@ async function runTool(tool: AskTool, args: Record<string, unknown>, ev: Evidenc
   }
   const sb = await db()
   if (tool === 'search_cases') {
-    const { data, error } = await sb.rpc('case_retrieve', { p_category: args.category, p_mechanism: args.mechanism, p_outcome: null, p_decision_keyword: null, p_limit: 6 })
+    const { data, error } = await retrieveAskCases((fn, p) => sb.rpc(fn, p), args as Parameters<typeof retrieveAskCases>[1], seed)
     if (error) throw new Error(`사례 조회 실패: ${error.message}`)
     const found = ((data ?? []) as CaseRow[]).map(caseLine).filter((c) => c !== null).slice(0, 3)
     for (const c of found) if (!ev.cases.some((x) => x.name === c.name)) ev.cases.push({ name: redactSources(c.name), what: showableKo(c.what) })
@@ -191,7 +191,7 @@ export async function askTurn(o: {
     o.onStep(STEP_LABEL[s.tool])
     if (changed && !ev.searched?.includes(changed)) ev.searched = [...(ev.searched ?? []), changed]
     try {
-      out = JSON.stringify(await runTool(s.tool, validateAskArgs(s.tool, toolArgs), ev)).slice(0, 2500)
+      out = JSON.stringify(await runTool(s.tool, validateAskArgs(s.tool, toolArgs), ev, caseSeed(o.question))).slice(0, 2500)
       seen += `\n${out.replace(/\\n/g, ' ').replace(/\\"/g, '"')}`
     } catch (e) {
       console.error('[ask] tool failed:', s.tool, e instanceof Error ? e.message : e)

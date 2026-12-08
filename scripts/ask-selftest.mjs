@@ -63,11 +63,11 @@ assert.equal(llmFailureCause('tarball 다운로드 실패: 503'), 'unavailable')
 
 // search_cases 인자 보정 — 칩 2(월 구독 가격 사례)가 허용 목록 밖 값으로 거부되던 것.
 const fx = (a) => fixCaseArgs(a)
-assert.deepEqual(fx({ category: 'SaaS', mechanism: 'pricing' }), { ok: true, args: { category: 'SaaS', mechanism: 'pricing' }, changed: null })
+assert.deepEqual(fx({ category: 'SaaS', mechanism: 'pricing' }), { ok: true, args: { category: 'SaaS', mechanism: 'pricing', mechanisms: ['pricing'] }, changed: null })
 assert.equal(fx({ mechanism: 'Pricing' }).changed, '방식 “Pricing” → pricing')
-assert.deepEqual(fx({ category: '가격' }).args, { category: null, mechanism: 'pricing' }) // 칸을 바꿔 넣은 값
-assert.deepEqual(fx({ category: 'software', mechanism: 'freemium_plg' }).args, { category: 'SaaS', mechanism: 'freemium-plg' })
-assert.deepEqual(fx({ mechanism: 'ran out of cash' }).args, { category: null, mechanism: 'ran-out-of-cash' })
+assert.deepEqual(fx({ category: '가격' }).args, { category: null, mechanism: 'pricing', mechanisms: ['pricing'] }) // 칸을 바꿔 넣은 값
+assert.deepEqual(fx({ category: 'software', mechanism: 'freemium_plg' }).args, { category: 'SaaS', mechanism: 'freemium-plg', mechanisms: ['freemium-plg'] })
+assert.deepEqual(fx({ mechanism: 'ran out of cash' }).args, { category: null, mechanism: 'ran-out-of-cash', mechanisms: ['ran-out-of-cash'] })
 assert.ok(/쓰지 않음/.test(fx({ category: 'SaaS', mechanism: '아무말' }).changed)) // 못 맞춘 쪽은 버리고 알린다
 assert.deepEqual(fx({ category: 'Pricing Strategy', mechanism: 'monetization' }), { ok: false }) // 가까운 값 없음 → 바꾸지 않음
 assert.deepEqual(fx({}), { ok: false })
@@ -133,10 +133,10 @@ assert.ok(!clientSrc.includes('근거 없음') && !/표시하지 않습니다|�
 
 // 3차 평가: 배열 인자 수용(허용 값에 맞는 첫 원소), 내부 사정 노출 문장은 다시 쓰기·빼기 경로.
 const arr = fixCaseArgs({ mechanism: ['pricing', 'subscription'] })
-assert.deepEqual(arr.args, { category: null, mechanism: 'pricing' })
-assert.equal(arr.changed, '방식 “pricing, subscription” → pricing')
-assert.deepEqual(validateAskArgs('search_cases', arr.args), { category: null, mechanism: 'pricing' })
-assert.deepEqual(fixCaseArgs({ category: ['SaaS'], mechanism: ['아무말', '구독'] }).args, { category: 'SaaS', mechanism: 'subscription' })
+assert.deepEqual(arr.args, { category: null, mechanism: 'pricing', mechanisms: ['pricing', 'subscription'] })
+assert.equal(arr.changed, null) // 둘 다 허용 값이라 바꾼 것 없음
+assert.deepEqual(validateAskArgs('search_cases', arr.args), { category: null, mechanism: 'pricing', mechanisms: ['pricing', 'subscription'] })
+assert.deepEqual(fixCaseArgs({ category: ['SaaS'], mechanism: ['아무말', '구독'] }).args, { category: 'SaaS', mechanism: 'subscription', mechanisms: ['subscription'] })
 assert.deepEqual(fixCaseArgs({ mechanism: ['아무말'] }), { ok: false })
 for (const t of ['조회한 사례 중 맞는 것이 없어 일반 원칙으로 답합니다.', '1인 SaaS 실패 사례는 조회되지 않았고, 구조가 비슷한 사례로 정리합니다.',
   '사례 조회는 category를 SaaS, mechanism을 outcompeted나 niche-vertical로 맞춰 다시 해 보세요.',
@@ -167,5 +167,42 @@ for (const t of ['세 회사 모두 수익 방식이 정해진 뒤에 판매 방
 for (const t of ['비슷한 상황에서는 가나소프트는 정기 구독 방식을 씁니다.', '두 곳 모두 월 구독 방식을 씁니다.', '다라랩은 광고 수익 방식을 씁니다.',
   '요금제를 두 단계로 나누는 편이 효과적입니다.']) assert.deepEqual(toneViolations(t, names), [], t)
 assert.ok(agentSrc.includes('caseNames: ev.cases.map((c) => c.name)'))
+
+// 사례 검색 순서(case_retrieve_ask): 보낸 방식 전부를 허용 값으로 맞춰 넘기고, 질문별 시드, 함수가 없을 때만 기존 함수로 폴백.
+const { caseSeed, isMissingRpc, retrieveAskCases } = await import('../lib/ask/guard.ts')
+const many = fixCaseArgs({ category: 'SaaS', mechanism: ['pricing', '구독', 'pricing', '아무말'] })
+assert.deepEqual(many.args, { category: 'SaaS', mechanism: 'pricing', mechanisms: ['pricing', 'subscription'] })
+assert.deepEqual(fixCaseArgs({ category: 'pricing' }).args.mechanisms, ['pricing']) // 칸을 바꿔 넣은 값
+assert.deepEqual(fixCaseArgs({ category: 'SaaS' }).args.mechanisms, [])
+assert.deepEqual(validateAskArgs('search_cases', many.args), { category: 'SaaS', mechanism: 'pricing', mechanisms: ['pricing', 'subscription'] })
+assert.deepEqual(validateAskArgs('search_cases', { category: 'SaaS', mechanism: 'pricing', mechanisms: ['nope', 'paid-ads'] }).mechanisms, ['paid-ads'])
+assert.deepEqual(validateAskArgs('search_cases', { category: 'SaaS', mechanism: null }).mechanisms, [])
+assert.match(caseSeed('월 구독 가격'), /^[0-9a-f]{8}$/)
+assert.equal(caseSeed('월 구독 가격'), caseSeed('  월 구독 가격 '))
+assert.notEqual(caseSeed('월 구독 가격'), caseSeed('무료 체험 전환'))
+assert.ok(isMissingRpc({ code: 'PGRST202', message: 'x' }) && isMissingRpc({ code: '42883', message: 'x' }))
+assert.ok(!isMissingRpc({ code: '57014', message: 'timeout' }) && !isMissingRpc(null))
+const calls = []
+const fake = (results) => (fn, params) => { calls.push([fn, params]); return Promise.resolve(results[fn]) }
+let r = await retrieveAskCases(fake({ case_retrieve_ask: { data: [1], error: null } }), many.args, 'abcd1234')
+assert.equal(r.fn, 'case_retrieve_ask')
+assert.deepEqual(calls[0], ['case_retrieve_ask', { p_category: 'SaaS', p_mechanisms: ['pricing', 'subscription'], p_outcome: null, p_decision_keyword: null, p_limit: 6, p_seed: 'abcd1234' }])
+calls.length = 0
+const errLog = console.error; console.error = () => {}
+r = await retrieveAskCases(fake({ case_retrieve_ask: { data: null, error: { code: 'PGRST202', message: 'not found' } }, case_retrieve: { data: [2], error: null } }), many.args, 's')
+console.error = errLog
+assert.equal(r.fn, 'case_retrieve')
+assert.deepEqual(r.data, [2])
+assert.deepEqual(calls[1], ['case_retrieve', { p_category: 'SaaS', p_mechanism: 'pricing', p_outcome: null, p_decision_keyword: null, p_limit: 6 }])
+calls.length = 0
+r = await retrieveAskCases(fake({ case_retrieve_ask: { data: null, error: { code: '57014', message: 'timeout' } } }), many.args, 's')
+assert.equal(r.fn, 'case_retrieve_ask'); assert.equal(r.error.code, '57014'); assert.equal(calls.length, 1) // 다른 오류는 폴백하지 않고 그대로 낸다
+r = await retrieveAskCases(fake({ case_retrieve_ask: { data: [], error: null } }), { category: 'SaaS', mechanism: null, mechanisms: [] }, 's')
+assert.equal(calls.at(-1)[1].p_mechanisms, null)
+assert.ok(agentSrc.includes('retrieveAskCases(') && agentSrc.includes('caseSeed(o.question)') && !agentSrc.includes("sb.rpc('case_retrieve'"))
+const mig = readFileSync(new URL('../supabase/migrations/20261208000001_case_retrieve_ask.sql', import.meta.url), 'utf8')
+assert.ok(mig.includes('md5(c.case_id::text') && mig.includes("SET search_path = ''") && mig.includes('FROM PUBLIC, anon, authenticated') && mig.includes('TO service_role'))
+assert.ok(!/CREATE OR REPLACE FUNCTION public\.case_retrieve\(/.test(mig)) // 기존 함수는 건드리지 않는다
+assert.ok(readFileSync(new URL('../supabase/migrations/20261208000001_case_retrieve_ask_rollback.sql', import.meta.url), 'utf8').includes('DROP FUNCTION IF EXISTS public.case_retrieve_ask('))
 
 console.log('ask-selftest ok')

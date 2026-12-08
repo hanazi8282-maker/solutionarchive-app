@@ -579,3 +579,27 @@
 - 작성일: 2026-12-02
 
 > > AI is here, it's inevitable, it's here to stay. Agreed, so let's work towards implementing it in the least socially destructive way possible. We failed to do so with social media and smart phone, there's no reason to fail again. It's hard debating this with AI fans, because it feels like they won't even entertain the idea that some AI use cases are going to be harmful. No, better to go full throttle and if society or individuals are harms, well fuck them for being in the way of the machine god…
+
+## HN 50795755
+
+- 판정: (미검토)
+- 매칭: `we shut down`
+- 원본: https://news.ycombinator.com/item?id=50795755
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-08 UTC)
+- 스레드: Ask HN: Were you notified by DoorDash about its 274M-account data breach?
+- 작성자: Kd368
+- 작성일: 2026-12-07
+
+> I also own a restaurant and they did send out on the 3rd Extract of the email is below. Also DoorDash acquired Sevenrooms which is the reservation platform that many use - not sure if that is also affected. Email: Valued Partner, A recent cybersecurity incident at DoorDash involved some information connected to your business. What it means for you What happened In November, we discovered that unauthorized actors used AI tools to gain access to information about our users. We shut down the unauth…
+
+## HN 50802330
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=50802330
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-08 UTC)
+- 스레드: NAZA – Full Documentary [video]
+- 작성자: junglistguy
+- 작성일: 2026-12-07
+
+> shocking how cruel they are (...) we failed massivly as humans

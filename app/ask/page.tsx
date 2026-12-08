@@ -13,7 +13,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   const auth = await requireConsultUser()
   if (!auth.ok) {
     if (auth.status === 401) redirect('/login?next=/ask')
-    return <PubShell theme="light"><div className="pub-solo"><Panel tone="alert" title="확인 불가" titleAs="h2"><p>{auth.message}</p></Panel></div></PubShell>
+    return <PubShell theme="light"><div className="pub-solo"><Panel tone="alert" title="접근 안내" titleAs="h2"><p>{auth.message}</p></Panel></div></PubShell>
   }
   const { c } = await searchParams
 
@@ -31,10 +31,10 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
       if (await getConversation(c, auth.email)) {
         conversationId = c
         messages = await loadMessages(c)
-      } else loadError = '대화를 찾을 수 없습니다.'
+      } else loadError = '새 대화에서 질문을 이어 가 주세요.'
     } catch (e) {
       console.error('[ask] load failed:', e instanceof Error ? e.message : e)
-      loadError = '대화를 불러오지 못했습니다.'
+      loadError = '잠시 후 다시 시도해 주세요.'
     }
   }
 

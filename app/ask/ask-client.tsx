@@ -30,10 +30,10 @@ function EvidenceView({ ev }: { ev: Evidence }) {
         {ev.searched?.length ? <p className="ask-muted">사례 검색 분류를 바꿨습니다: {ev.searched.join(' · ')}</p> : null}
         <ul className="ask-cards">
           {ev.cases.map((c) => (
-            <li key={`c-${c.name}`} className="ask-card"><span className="ask-kind">사례</span><strong>{c.name}</strong><p>{c.what ?? '결정 내용은 외국어 원문이라 표시하지 않습니다.'}</p></li>
+            <li key={`c-${c.name}`} className="ask-card"><span className="ask-kind">사례</span><strong>{c.name}</strong>{c.what ? <p>{c.what}</p> : null}</li>
           ))}
           {ev.voc.map((v) => (
-            <li key={`v-${v.reason}`} className="ask-card"><span className="ask-kind">후기</span><strong>{v.reason}</strong>{v.quote ? <p>“{v.quote}”</p> : <p>원문은 표시할 수 없는 글입니다.</p>}</li>
+            <li key={`v-${v.reason}`} className="ask-card"><span className="ask-kind">후기</span><strong>{v.reason}</strong>{v.quote ? <p>“{v.quote}”</p> : null}</li>
           ))}
           {ev.rules.map((r) => (
             <li key={`r-${r.title}`} className="ask-card"><span className="ask-kind">규칙</span><strong>{r.title}</strong><p>{r.detail}</p></li>
@@ -45,7 +45,7 @@ function EvidenceView({ ev }: { ev: Evidence }) {
 }
 
 function History({ items, current }: { items: Conversation[] | null; current: string | null }) {
-  return items === null ? <p className="ask-muted ask-panel-empty">대화 목록 확인 불가</p>
+  return items === null ? <p className="ask-muted ask-panel-empty">대화 목록은 잠시 후 다시 열어 주세요.</p>
     : items.length === 0 ? <p className="ask-muted ask-panel-empty">아직 대화가 없습니다.</p>
       : (
         <ul className="ask-panel-list">
@@ -98,7 +98,7 @@ export function AskClient({ conversations, initialMessages, initialId, loadError
       const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, conversationId: id }) })
       if (!res.ok || !res.body) {
         const j = (await res.json().catch(() => ({}))) as { code?: string; error?: string }
-        return rollback(j.code ?? 'server', j.error ?? '요청에 실패했습니다.')
+        return rollback(j.code ?? 'server', j.error ?? '잠시 후 다시 시도해 주세요.')
       }
       accepted = true
       const reader = res.body.getReader()
@@ -124,9 +124,9 @@ export function AskClient({ conversations, initialMessages, initialId, loadError
           else if (e.type === 'error') throw new Error(e.error)
         }
       }
-      if (!finished) throw new Error('답변이 중간에 끊겼습니다.')
+      if (!finished) throw new Error('연결이 잠시 끊겼습니다. 잠시 후 다시 시도해 주세요.')
     } catch (e) {
-      const message = e instanceof Error && /[가-힣]/.test(e.message) ? e.message : '연결에 실패했습니다.'
+      const message = e instanceof Error && /[가-힣]/.test(e.message) ? e.message : '잠시 후 다시 시도해 주세요.'
       if (!accepted) return rollback('network', message)
       setMessages((all) => (all[all.length - 1]?.role === 'assistant' && !all[all.length - 1].content ? all.slice(0, -1) : all))
       setError({ code: 'server', message })

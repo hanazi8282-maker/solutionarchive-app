@@ -14,9 +14,14 @@ export const QUESTION_MAX = 800
 export const ANSWER_MAX = 1500
 export const DEFAULT_HOURLY_LIMIT = 20
 
-export const NO_EVIDENCE = '근거 없음. 보유한 사례, 후기, 생존 가능성 규칙에서 이 질문의 근거를 찾지 못했습니다. 업종, 고객, 가격 방식을 넣어 다시 물어봐 주십시오.'
-export const LOOKUP_FAILED = '근거를 확인하지 못했습니다. 조회에 실패해 답을 만들지 않았습니다. 잠시 뒤 다시 시도해 주십시오.'
-export const UNSAFE_ANSWER = '답을 정리하지 못했습니다. 근거만으로 말할 수 있는 문장을 만들지 못했습니다. 아래 근거 보기를 확인하시거나 질문을 더 좁혀 주십시오.'
+// 고정 안내문 — 우리 쪽 부족함을 말하지 않고 다음 행동만 안내한다(toneViolations 0건을 셀프테스트가 고정).
+export const NO_EVIDENCE = '업종, 주 고객, 지금 고민하는 결정을 한 문장씩 적어 주세요. 그 내용에 맞춰 이번 주에 할 일을 바로 정리해 드리겠습니다.'
+export const LOOKUP_FAILED = '잠시 후 다시 시도해 주세요. 같은 질문을 그대로 다시 보내시면 됩니다.'
+export const UNSAFE_ANSWER = '정하려는 결정 하나를 한 문장으로 좁혀 다시 보내 주세요. 예를 들어 첫 유료 요금제를 월 구독으로 할지처럼 적어 주시면 바로 쓸 수 있는 권고를 드리겠습니다.'
+
+/** 모델 답을 끝내 못 받았을 때의 고정 안내. 조회가 실패했고 근거도 없으면 다시 시도, 근거가 있거나 답이 거절됐으면 좁혀 묻기, 그 밖은 구체화 요청. */
+export const fallbackText = (evidence: number, toolFailed: boolean, rejected: boolean) =>
+  toolFailed && !evidence ? LOOKUP_FAILED : evidence || rejected ? UNSAFE_ANSWER : NO_EVIDENCE
 
 export type Evidence = {
   cases: { name: string; what: string | null }[]
@@ -55,7 +60,9 @@ const MECHANISM_ALIAS: Record<string, string> = {
   '광고': 'paid-ads', ads: 'paid-ads', '유닛이코노믹스': 'unit-economics', '단위경제': 'unit-economics',
   '수요-부재': 'no-market-need', '시장-수요': 'no-market-need', '현금-고갈': 'ran-out-of-cash', '자본-소진': 'ran-out-of-cash',
 }
+// 모델이 배열로 보내면({"mechanism":["pricing","subscription"]}) 허용 값에 맞는 첫 원소를 쓴다.
 const pick = (v: unknown, list: readonly string[], alias: Record<string, string>): string | null => {
+  if (Array.isArray(v)) { for (const x of v) { const hit = pick(x, list, alias); if (hit) return hit } return null }
   if (typeof v !== 'string' || !v.trim()) return null
   const k = key(v)
   return list.find((x) => key(x) === k) ?? alias[k] ?? null
@@ -70,7 +77,7 @@ export function fixCaseArgs(args: Record<string, unknown>): CaseArgsFix {
   // 칸을 바꿔 넣은 경우 — category 에 메커니즘 값, mechanism 에 분류 값.
   if (!category && !mechanism) { category = pick(args.mechanism, CATEGORIES, CATEGORY_ALIAS); mechanism = pick(args.category, MECHANISMS, MECHANISM_ALIAS) }
   if (!category && !mechanism) return { ok: false }
-  const was = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 30) : '')
+  const was = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 30) : Array.isArray(v) ? v.filter((x) => typeof x === 'string').join(', ').slice(0, 30) : '')
   const parts: string[] = []
   if (category && was(args.category) !== category) parts.push(`분류 “${was(args.category) || was(args.mechanism)}” → ${category}`)
   if (mechanism && was(args.mechanism) !== mechanism) parts.push(`방식 “${was(args.mechanism) || was(args.category)}” → ${mechanism}`)
@@ -121,7 +128,108 @@ export function answerViolations(answer: string, seen: string, question: string)
     else if (quoteLang(quote) !== 'ko') hits.push('외국어 원문 인용 금지')
     else if (!squash(`${seen}\n${question}`).includes(quote)) hits.push('근거에 없는 인용 금지')
   }
+  if (inventedNames(answer, seen, question).length) hits.push('근거에 없는 이름 금지')
   return [...new Set(hits)]
+}
+
+// 회사·제품 이름 지어내기 검사 — 라틴 문자 고유명사만 본다. 한글로 쓴 이름(예: 회사명을 한글로 음차)은 못 잡는다.
+// 대문자가 섞인 낱말이 질문·근거에 없고, 일반 용어도 4자 이하 대문자 약어도 아니면 걸린다.
+const GENERIC_LATIN = new Set(['saas', 'app', 'web', 'email', 'beta', 'free', 'pro', 'plus', 'premium', 'basic', 'starter', 'team', 'business',
+  'enterprise', 'trial', 'onboarding', 'landing', 'pricing', 'freemium', 'growth', 'churn'])
+export function inventedNames(answer: string, seen: string, question: string): string[] {
+  const known = `${seen}\n${question}`.toLowerCase()
+  const words = answer.match(/[A-Za-z][A-Za-z0-9]*(?:[.&'-][A-Za-z0-9]+)*/g) ?? []
+  return [...new Set(words.filter((w) => /[A-Z]/.test(w)
+    && !(w.length <= 4 && w === w.toUpperCase()) // MRR·CTA·B2B 같은 약어
+    && !GENERIC_LATIN.has(w.toLowerCase()) && !known.includes(w.toLowerCase())))]
+}
+
+// 받침이 ㅆ 인 음절 전부(했·렸·봤…) — 과거 시제 "~었을" 자리.
+const PAST = Array.from({ length: 11172 }, (_, i) => i).filter((i) => i % 28 === 20).map((i) => String.fromCharCode(0xac00 + i)).join('').replace('있', '') // "효과가 있을 것 같습니다"는 앞일 짐작
+// 답변 말투 — 우리 쪽 부족함·얼버무림. 능력의 "~할 수 있습니다"는 걸지 않는다("일/있을 수 있습니다", "수도 있습니다"만).
+const TONE_BANNED: [string, RegExp][] = [
+  ['부족합니다', /부족합니다/],
+  ['찾지 못', /찾지\s?못/],
+  ['확인할 수 없', /확인할\s?수\s?없/],
+  ['제한적', /제한적/],
+  ['한계', /한계/],
+  ['데이터가 적', /데이터가\s?적/],
+  ['근거가 약', /근거가\s?약/],
+  ['추측입니다', /추측입니다/],
+  ['가정', /가정입니다|가정하면/],
+  ['단정할 수 없', /단정할\s?수\s?없/],
+  ['불확실', /불확실/],
+  ['~일 수 있습니다', /(?:일|있을|없을|했을|였을|됐을|되었을)\s+수\s?있|수도\s?있/],
+  ['가능성이 있습니다', /가능성이\s?있/],
+  ['~로 보입니다', /로\s?보입니다/],
+  // 사례 데이터는 이름·결과·수익 방식뿐 — 지난 효과·성공 원인·후기 묶음을 단정하는 문장. 앞일 권고(효과적입니다·효과가 있을 것 같습니다)는 통과.
+  ['지난 효과 주장', /효과(?:가|를)?\s?(?:있었|봤|보았|거뒀|거두었|냈|내었)|효과적이었|효과를\s?본/],
+  ['성공 원인 주장', /(?:으로|로|해|해서|하여|하며|하면서|덕분에)\s?성공(?:했|한|하였|시켰|을\s?거두)/],
+  ['후기 묶음', /몰려\s?(?:있|들)|몰렸/],
+  ['지난 일 짐작', new RegExp(`[${PAST}]을\\s?것\\s?같`)], // 올렸을·했을·봤을 것 같습니다
+  ['자료 없음', /(?:자료|근거|사례|데이터|정보|후기)[^.!?\n]{0,20}없(?:습니다|어요|음|다)/],
+]
+const NO_CASE_LINK = /비슷한\s?(?:상황|사례)/
+const LIKELY = /것\s?같습니다/g
+export const LIKELY_MAX = 3
+export type ToneOpts = { noCases?: boolean; question?: string; caseNames?: string[] }
+
+// 후기 요약(reason)은 판정 모델이 쓴 글이다. 따옴표 없이 "썼다·적었다·남겼다"로 사용자에게 돌리면 지어낸 인용이 된다.
+const WROTE = /(?:썼|적었|남겼|적어\s?두었|적어\s?놓았|밝혔)/
+const HAS_QUOTE = /[“"「『]/
+// 사례를 가리키는 말. 이런 문장에는 수익 방식만 — 권고·효과·설계 말이 붙으면 사례 회사가 한 일처럼 읽힌다.
+const CASE_REF = /(?:두|세|네|여러)\s?(?:곳|회사|사례)\s?(?:모두|다|들)|모든\s?(?:회사|사례)|이\s?(?:사례|회사)들|이들\s?회사/
+const ADVICE = /하세요|하십시오|편이|효과|설계|정하|정리|먼저|권합니다|좋습니다|해야|바랍니다/
+const namesCase = (s: string, names: string[] = []) => CASE_REF.test(s) || names.some((n) => n.length >= 2 && s.includes(n))
+
+/** 판정 요약이 자사 홍보·제품 소개 글을 가리키는가. 그런 글은 사용자 후기로 쓰지 않는다.
+ *  예: "인스타 댓글 이벤트 추첨 SaaS(③ 마케팅), 반복 업무와 조건 설정 이유가 구체적" — 홍보라는 말이 없어도 "제품 종류(영역 번호)" 꼴이다.
+ *  ponytail: 요약 문장 모양으로만 가른다. 판정 데이터에 홍보 여부 칸이 생기면 그걸로 바꾼다. */
+export function isPromoReason(reason: string): boolean {
+  if (/홍보|자사\s?(?:제품|서비스|앱)|제품\s?소개|광고\s?글|해결하려는\s?문제|기능\s?이유/.test(reason)) return true
+  const pitch = /(?:SaaS|도구|툴|서비스|앱|플랫폼)\s?\(\s?[①-⑳]|\([①-⑳][^)]*\)\s?(?:SaaS|도구|툴|서비스|앱|플랫폼)/.test(reason)
+  return pitch && !/사용\s?경험|불만|해지|후기|비싸|결함|오류/.test(reason)
+}
+
+// 내부 사정 노출 — 조회·도구·분류 이름, 찾지 못한 것. 따옴표 안(후기 인용)과 대표님 질문에 있는 낱말은 걸지 않는다.
+const INTERNAL = /조회|맞는\s?것이\s?없|담은\s?글은\s?아|\b(?:mechanism|category|segment|signal|get_viability_rules|search_cases|search_voc|pain|demand|objection)\b|\b[a-z]+(?:-[a-z]+)+\b/gi
+const QUOTED = /[“"「『][^”"」』]*[”"」』]/g
+const leaksInternal = (s: string, question = '') => {
+  const q = question.toLowerCase()
+  return (s.replace(QUOTED, '').match(INTERNAL) ?? []).some((w) => !q.includes(w.toLowerCase()))
+}
+
+const toneHits = (s: string, o: ToneOpts) => [
+  ...TONE_BANNED.filter(([, re]) => re.test(s)).map(([label]) => label),
+  ...(o.noCases && NO_CASE_LINK.test(s) ? ['조회한 사례 없이 사례 연결'] : []),
+  ...(leaksInternal(s, o.question) ? ['내부 사정 노출'] : []),
+  ...(WROTE.test(s) && !HAS_QUOTE.test(s) ? ['따옴표 없는 사용자 발화'] : []),
+  ...(namesCase(s, o.caseNames) && ADVICE.test(s) ? ['사례 문장에 권고'] : []),
+]
+
+/** 답변 본문의 말투 위반 이름들. 비었으면 통과. */
+export function toneViolations(text: string, o: ToneOpts = {}): string[] {
+  const hits = toneHits(text, o)
+  if ((text.match(LIKELY) ?? []).length > LIKELY_MAX) hits.push(`"것 같습니다" ${LIKELY_MAX}회 초과`)
+  return [...new Set(hits)]
+}
+
+/** 위반 문장만 뺀다(줄·목록 기호는 지킨다). "것 같습니다"는 앞의 3번까지만 남긴다. removed = 뺀 문장. */
+export function stripTone(text: string, o: ToneOpts = {}): { text: string; removed: string[] } {
+  const removed: string[] = []
+  let likely = 0
+  const lines = text.split('\n').flatMap((line) => {
+    const [, mark = '', rest = ''] = line.match(/^(\s*(?:[-*•]|\d{1,2}[.)])\s+)?(.*)$/) ?? []
+    if (!rest.trim()) return [line]
+    const kept = rest.split(/(?<=[.!?。])\s+/).filter((s) => {
+      const n = (s.match(LIKELY) ?? []).length
+      if (toneHits(s, o).length || (n && likely + n > LIKELY_MAX)) { removed.push(s.trim()); return false }
+      likely += n
+      return true
+    })
+    return kept.length ? [mark + kept.join(' ')] : []
+  })
+  return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), removed }
 }
 
 /** 화면에 낼 수 있는 원문 조각인가 — 한국어이고 130자 이내. 아니면 null(자르지 않는다). */

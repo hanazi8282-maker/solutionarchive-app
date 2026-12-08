@@ -172,7 +172,24 @@ const TONE_BANNED: [string, RegExp][] = [
 const NO_CASE_LINK = /비슷한\s?(?:상황|사례)/
 const LIKELY = /것\s?같습니다/g
 export const LIKELY_MAX = 3
-export type ToneOpts = { noCases?: boolean; question?: string }
+export type ToneOpts = { noCases?: boolean; question?: string; caseNames?: string[] }
+
+// 후기 요약(reason)은 판정 모델이 쓴 글이다. 따옴표 없이 "썼다·적었다·남겼다"로 사용자에게 돌리면 지어낸 인용이 된다.
+const WROTE = /(?:썼|적었|남겼|적어\s?두었|적어\s?놓았|밝혔)/
+const HAS_QUOTE = /[“"「『]/
+// 사례를 가리키는 말. 이런 문장에는 수익 방식만 — 권고·효과·설계 말이 붙으면 사례 회사가 한 일처럼 읽힌다.
+const CASE_REF = /(?:두|세|네|여러)\s?(?:곳|회사|사례)\s?(?:모두|다|들)|모든\s?(?:회사|사례)|이\s?(?:사례|회사)들|이들\s?회사/
+const ADVICE = /하세요|하십시오|편이|효과|설계|정하|정리|먼저|권합니다|좋습니다|해야|바랍니다/
+const namesCase = (s: string, names: string[] = []) => CASE_REF.test(s) || names.some((n) => n.length >= 2 && s.includes(n))
+
+/** 판정 요약이 자사 홍보·제품 소개 글을 가리키는가. 그런 글은 사용자 후기로 쓰지 않는다.
+ *  예: "인스타 댓글 이벤트 추첨 SaaS(③ 마케팅), 반복 업무와 조건 설정 이유가 구체적" — 홍보라는 말이 없어도 "제품 종류(영역 번호)" 꼴이다.
+ *  ponytail: 요약 문장 모양으로만 가른다. 판정 데이터에 홍보 여부 칸이 생기면 그걸로 바꾼다. */
+export function isPromoReason(reason: string): boolean {
+  if (/홍보|자사\s?(?:제품|서비스|앱)|제품\s?소개|광고\s?글|해결하려는\s?문제|기능\s?이유/.test(reason)) return true
+  const pitch = /(?:SaaS|도구|툴|서비스|앱|플랫폼)\s?\(\s?[①-⑳]|\([①-⑳][^)]*\)\s?(?:SaaS|도구|툴|서비스|앱|플랫폼)/.test(reason)
+  return pitch && !/사용\s?경험|불만|해지|후기|비싸|결함|오류/.test(reason)
+}
 
 // 내부 사정 노출 — 조회·도구·분류 이름, 찾지 못한 것. 따옴표 안(후기 인용)과 대표님 질문에 있는 낱말은 걸지 않는다.
 const INTERNAL = /조회|맞는\s?것이\s?없|담은\s?글은\s?아|\b(?:mechanism|category|segment|signal|get_viability_rules|search_cases|search_voc|pain|demand|objection)\b|\b[a-z]+(?:-[a-z]+)+\b/gi
@@ -186,6 +203,8 @@ const toneHits = (s: string, o: ToneOpts) => [
   ...TONE_BANNED.filter(([, re]) => re.test(s)).map(([label]) => label),
   ...(o.noCases && NO_CASE_LINK.test(s) ? ['조회한 사례 없이 사례 연결'] : []),
   ...(leaksInternal(s, o.question) ? ['내부 사정 노출'] : []),
+  ...(WROTE.test(s) && !HAS_QUOTE.test(s) ? ['따옴표 없는 사용자 발화'] : []),
+  ...(namesCase(s, o.caseNames) && ADVICE.test(s) ? ['사례 문장에 권고'] : []),
 ]
 
 /** 답변 본문의 말투 위반 이름들. 비었으면 통과. */

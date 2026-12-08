@@ -149,4 +149,23 @@ assert.deepEqual(toneViolations('mechanism 값은 pricing 으로 두세요.', { 
 assert.ok(agentSrc.indexOf('const fix = fixCaseArgs(s.args)') < agentSrc.indexOf('called.add(sig)')) // 거절한 호출은 called 에 안 들어간다
 assert.ok(agentSrc.includes('JSON.stringify(toolArgs)') && agentSrc.includes('!tried && !nudged') && agentSrc.includes('question: o.question'))
 
+// 4차: 판정 요약을 사용자의 말로 옮기지 않는다, 자사 홍보 글은 후기가 아니다, 사례 문장에는 수익 방식만.
+const { isPromoReason } = await import('../lib/ask/guard.ts')
+for (const r of ['인스타 댓글 이벤트 추첨 SaaS(③ 마케팅), 반복 업무와 조건 설정 이유가 구체적', '광고 소재 수집·제작·편집 도구(③·⑨), 문제와 기능 이유가 구체적',
+  '문서·결정 기록을 AI와 팀이 공유하는 지식관리(⑤) 도구, 해결하려는 문제와 한계가 구체적', '자사 앱 홍보 글']) assert.ok(isPromoReason(r), r)
+for (const r of ['캐릭터 삼면도 생성 툴(⑨), 워터마크·저해상도·로그인 제한 등 구체 사용 경험', '주간 요금이 형편이 어려운 사용자에게 비싸다는 가격 이유',
+  '번거로워 탈퇴하려는데 정기결제 해지 경로를 못 찾는 문제(구독 해지 UX)', '1인 메이커가 만든 사이트로 수익화에 실패한 수치와 이유 제시',
+  '세션 마감 시점 재고 갱신 설정에서 세션 인보이스에 COGS 분개가 빠지는 결함. 회계·정산(⑩)에 직결되고 원인 코드까지 제시했다']) assert.ok(!isPromoReason(r), r)
+assert.ok(agentSrc.includes('!isPromoReason(v.reason)') && agentSrc.includes('summary: v.reason'))
+for (const t of ['다른 한 사용자는 인스타 댓글 이벤트 추첨 서비스에서 반복 업무와 조건 설정 이유를 구체적으로 적었습니다.', '한 사용자는 요금이 비싸다고 썼습니다.',
+  '해지 경로를 못 찾았다는 후기를 남겼습니다.']) assert.ok(toneViolations(t).includes('따옴표 없는 사용자 발화'), t)
+for (const t of ['한 사용자는 “프리미엄 서비스는 요금이 조금 비싼듯”이라고 썼습니다.', '요금이 비싸다는 내용의 후기가 있습니다.', '고객에게 해지 이유를 적어 달라고 하세요.'])
+  assert.deepEqual(toneViolations(t), [], t)
+const names = { caseNames: ['가나소프트', '다라랩'] }
+for (const t of ['세 회사 모두 수익 방식이 정해진 뒤에 판매 방법을 설계하는 편이 효과적입니다.', '두 곳 모두 대표님이 파는 방식을 먼저 정리해 두는 편이 효과적입니다.',
+  '이 사례들처럼 요금제를 먼저 정하세요.', '가나소프트처럼 월 구독을 먼저 시험하세요.']) assert.ok(toneViolations(t, names).includes('사례 문장에 권고'), t)
+for (const t of ['비슷한 상황에서는 가나소프트는 정기 구독 방식을 씁니다.', '두 곳 모두 월 구독 방식을 씁니다.', '다라랩은 광고 수익 방식을 씁니다.',
+  '요금제를 두 단계로 나누는 편이 효과적입니다.']) assert.deepEqual(toneViolations(t, names), [], t)
+assert.ok(agentSrc.includes('caseNames: ev.cases.map((c) => c.name)'))
+
 console.log('ask-selftest ok')

@@ -603,3 +603,15 @@
 - 작성일: 2026-12-07
 
 > shocking how cruel they are (...) we failed massivly as humans
+
+## HN 50816808
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=50816808
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-09 UTC)
+- 스레드: Ask HN: I'm burned out
+- 작성자: UncleOxidant
+- 작성일: 2026-12-09
+
+> Sure, most of those short-term vibcoded - and, I wouldn't exactly them clones, but similar in functionality, I'm not sure I'm seeing any direct clones yet - don't have nearly as many features as ours does. However, most potential users only need a subset of features anyway. And TBH because ours is very featureful, that also makes it harder to learn and use. Whereas if a user just needs some limited subset of what we're offering then they could just vibecode it in pretty short order over the cour…

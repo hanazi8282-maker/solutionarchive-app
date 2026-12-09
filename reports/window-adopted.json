@@ -6434,8 +6434,9 @@
       "registered_at": "2026-10-24T00:50:29.181Z",
       "baseline_total_collected": 0,
       "new_per_request": 5,
-      "status": "adopted",
-      "rollback": "reports/2026-10-24/window-discovery-rollback-20261024T005029.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-24/window-discovery-rollback-20261024T005029.sql",
+      "evaluated_at": "2026-12-09T06:53:03.578Z"
     },
     {
       "id": "f885a18a-8246-431f-b1a9-751b89930f6f",
@@ -6447,8 +6448,9 @@
       "registered_at": "2026-10-24T00:50:29.181Z",
       "baseline_total_collected": 0,
       "new_per_request": 5,
-      "status": "adopted",
-      "rollback": "reports/2026-10-24/window-discovery-rollback-20261024T005029.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-24/window-discovery-rollback-20261024T005029.sql",
+      "evaluated_at": "2026-12-09T06:53:03.578Z"
     },
     {
       "id": "402985f0-61c5-4bdc-a448-88de13a8f9e2",
@@ -6460,8 +6462,9 @@
       "registered_at": "2026-10-24T00:50:29.181Z",
       "baseline_total_collected": 0,
       "new_per_request": 5,
-      "status": "adopted",
-      "rollback": "reports/2026-10-24/window-discovery-rollback-20261024T005029.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-24/window-discovery-rollback-20261024T005029.sql",
+      "evaluated_at": "2026-12-09T06:53:03.578Z"
     },
     {
       "id": "f3a31c2b-1452-4e6f-b7b9-1cd644352946",
@@ -6473,8 +6476,9 @@
       "registered_at": "2026-10-24T00:50:29.181Z",
       "baseline_total_collected": 0,
       "new_per_request": 5,
-      "status": "adopted",
-      "rollback": "reports/2026-10-24/window-discovery-rollback-20261024T005029.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-24/window-discovery-rollback-20261024T005029.sql",
+      "evaluated_at": "2026-12-09T06:53:03.578Z"
     },
     {
       "source_key": "appstore",
@@ -7709,7 +7713,7 @@
       "anchor_ref": "us:460712294",
       "sort": "mostRecent",
       "new_per_request": 5,
-      "status": "pending",
+      "status": "promoted",
       "reason": "gate_blocked",
       "pending_since": "2026-12-03T21:39:23.793Z"
     },
@@ -9459,6 +9463,162 @@
       "new_per_request": 5,
       "status": "adopted",
       "rollback": "reports/2026-12-08/window-discovery-rollback-20261208T074902.sql"
+    },
+    {
+      "id": "f80d27f2-c11d-4744-bb5d-208cd7e67363",
+      "source_key": "appstore",
+      "product_ref": "ca:375380948",
+      "label": "booking_scheduling_forms:ca|Apple Store",
+      "anchor_ref": "us:375380948",
+      "project_id": "0f9f275c-af99-4c31-8f9a-aa67b5abb58e",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 50,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "d376f0f0-42f6-4498-ac17-b65fb11bcc09",
+      "source_key": "appstore",
+      "product_ref": "ca:413017364",
+      "label": "payments_billing_accounting:ca|Zoho Invoice",
+      "anchor_ref": "us:413017364",
+      "project_id": "04894b96-fe08-409b-b6c9-f3929e70ef5d",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 50,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "e534cb2c-d950-456b-b16e-c28f9843b3d8",
+      "source_key": "appstore",
+      "product_ref": "in:413017364",
+      "label": "payments_billing_accounting:in|Zoho Invoice",
+      "anchor_ref": "us:413017364",
+      "project_id": "04894b96-fe08-409b-b6c9-f3929e70ef5d",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 50,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "6d354a18-2412-4c47-b6aa-229c2b420dee",
+      "source_key": "appstore",
+      "product_ref": "in:922793622",
+      "label": "marketing_automation:in|Email - Edison Mail",
+      "anchor_ref": "kr:922793622",
+      "project_id": "700e7af4-def7-4c81-b1ec-2175ea7a7130",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 50,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "f2a0d7b8-743a-4270-92c1-2e0852b15c85",
+      "source_key": "appstore",
+      "product_ref": "nz:375380948",
+      "label": "booking_scheduling_forms:nz|Apple Store",
+      "anchor_ref": "us:375380948",
+      "project_id": "0f9f275c-af99-4c31-8f9a-aa67b5abb58e",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 50,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "118a9d8c-ec49-43a1-9842-c66be3d84b57",
+      "source_key": "appstore",
+      "product_ref": "gb:1571680865",
+      "label": "marketing_automation:gb|Publer: Social Media Tools",
+      "anchor_ref": "kr:1571680865",
+      "project_id": "e248fc26-1fbe-4751-b3f5-42d72c71f605",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 28,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "c48112f7-8706-4507-9fdc-3c0b9145646b",
+      "source_key": "appstore",
+      "product_ref": "za:6476366932",
+      "label": "booking_scheduling_forms:za|Forms for Google Forms ․",
+      "anchor_ref": "us:6476366932",
+      "project_id": "29ef67f0-6303-4e59-9874-eb6a11b3d1fa",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 15,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "7bc006c9-ca1d-4a2a-8751-270f6e5ed001",
+      "source_key": "appstore",
+      "product_ref": "sg:413017364",
+      "label": "payments_billing_accounting:sg|Zoho Invoice",
+      "anchor_ref": "us:413017364",
+      "project_id": "04894b96-fe08-409b-b6c9-f3929e70ef5d",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 13,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "ce8c54d8-f8ea-4c56-a312-837787b61a21",
+      "source_key": "appstore",
+      "product_ref": "ie:1063729305",
+      "label": "marketing_automation:ie| Calendar",
+      "anchor_ref": "kr:1063729305",
+      "project_id": "df4c72b1-3ccd-404b-8811-9cfe3e49da56",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 11,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "400b580b-1099-4964-aac4-c43d2f18bead",
+      "source_key": "appstore",
+      "product_ref": "sg:1063729305",
+      "label": "marketing_automation:sg| Calendar",
+      "anchor_ref": "kr:1063729305",
+      "project_id": "df4c72b1-3ccd-404b-8811-9cfe3e49da56",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 10,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "dfb2fad2-a413-4d31-b381-5780c1b2ae9c",
+      "source_key": "appstore",
+      "product_ref": "in:6476366932",
+      "label": "booking_scheduling_forms:in|Forms for Google Forms ․",
+      "anchor_ref": "us:6476366932",
+      "project_id": "29ef67f0-6303-4e59-9874-eb6a11b3d1fa",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 7,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
+    },
+    {
+      "id": "e2ead9bd-9265-425a-bb80-a19465722db6",
+      "source_key": "appstore",
+      "product_ref": "za:460712294",
+      "label": "booking_scheduling_forms:za|Doodle",
+      "anchor_ref": "us:460712294",
+      "project_id": "a049bd77-a361-4ca6-a54a-ab34d993ba1b",
+      "registered_at": "2026-12-09T06:53:03.578Z",
+      "baseline_total_collected": 0,
+      "new_per_request": 5,
+      "status": "adopted",
+      "rollback": "reports/2026-12-09/window-discovery-rollback-20261209T065303.sql"
     }
   ]
 }

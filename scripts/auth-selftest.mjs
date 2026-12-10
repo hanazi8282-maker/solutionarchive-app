@@ -53,6 +53,7 @@ for (const p of pages) {
     || p === '/privacy' || p === '/unsubscribe' // v71cq §2-9 정확일치 공개
     || SIGNAL_PAGES.includes(p) // 2026-09-25 남헌 위임 B항 — 정확일치 공개(아래 2d)
     || p === '/cases/report' // 2026-09-25 남헌 결정 2 — 체험판 정확일치 공개(아래 2e)
+    || p === '/ask' || p === '/intro' // 2026-12-10 v71ex 남헌 지시 — 질문 화면 껍데기·옮긴 랜딩, 정확일치(아래 2f)
   t(`${shouldBePublic ? '공개' : '보호'}(페이지): ${p}`, isPublicPath(p) === shouldBePublic)
 }
 // 2026-09-23 공개 라이브러리 — `/library` 접두사는 열되 검수 `/cases/*` 는 닫혀 있어야 한다(남헌 확정).
@@ -120,6 +121,20 @@ for (const p of ['/cases/reportx', '/cases/report/x', '/cases', '/cases/search']
   t(`보호(체험판 공개가 이웃 경로로 번지지 않는다): ${p}`, !isPublicPath(p))
 }
 t('PUBLIC_PREFIXES 에 /cases 가 없다 — 정확일치로만 연다', !prefixBlock.includes("'/cases"))
+
+// 2f. v71ex(남헌 2026-12-10) — 연 것은 /ask·/intro 화면 둘뿐. 설문·프로필·API 는 로그인 필수.
+for (const p of ['/ask', '/intro']) t(`공개(v71ex): ${p}`, isPublicPath(p))
+for (const p of ['/ask/onboarding', '/ask/profile', '/api/ask', '/api/ask/profile']) t(`로그인 필수(v71ex): ${p}`, !isPublicPath(p) && !isConsultOpen(p) && isConsultUserPath(p))
+for (const p of ['/askx', '/ask/', '/ask/x', '/introx', '/intro/x', '/api/askx', '/ask/onboarding/x']) t(`보호(v71ex 공개가 번지지 않는다): ${p}`, !isPublicPath(p) && !isConsultUserPath(p))
+t('PUBLIC_PREFIXES 에 /ask 가 없다', !prefixBlock.includes("'/ask"))
+{
+  const read = (p) => readFileSync(`${ROOT}/${p}`, 'utf8')
+  t('/api/ask 는 세션 확인 뒤 getAskGate 를 부른다', /requireConsultUser\(\)[\s\S]*getAskGate\(owner/.test(read('app/api/ask/route.ts')))
+  const prof = read('app/api/ask/profile/route.ts')
+  for (const m of ['GET', 'PUT']) t(`/api/ask/profile ${m} 는 세션 확인이 먼저다`, new RegExp(`export async function ${m}[^\\n]*\\n\\s*const auth = await requireConsultUser\\(\\)\\n\\s*if \\(!auth\\.ok\\) return`).test(prof))
+  t('/api/ask/profile 은 클라이언트 이메일을 읽지 않는다', !/body\??\.(owner_)?email/.test(prof))
+  t('proxy: /ask 계열 비로그인 화면 요청은 /ask 로', read('proxy.ts').includes("pathname.startsWith('/ask') ? '/ask'"))
+}
 
 // ── 3. 세션 판정 + 서버 액션 가드 ───────────────────────────────
 const ALLOW = 'hanazi8282@gmail.com, kimnh030820@postech.ac.kr'

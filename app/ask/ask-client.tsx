@@ -58,9 +58,11 @@ function History({ items, current }: { items: Conversation[] | null; current: st
       )
 }
 
-export function AskClient({ account, conversations, initialMessages, initialId, loadError }: {
+export function AskClient({ account, master = false, conversations, initialMessages, initialId, loadError }: {
   /** 로그인한 이메일. null 이면 비로그인 — 로그인 창을 단다. */
   account: string | null
+  /** 서버 판정(getAskGate)이 'master' 일 때만. 표시용이다. */
+  master?: boolean
   conversations: Conversation[] | null
   initialMessages: Message[]
   initialId: string | null
@@ -213,7 +215,7 @@ export function AskClient({ account, conversations, initialMessages, initialId, 
           <details className="ask-account">
             <summary className="ask-btn">계정</summary>
             <div className="ask-account-menu">
-              <p className="ask-muted">{account}</p>
+              <p className="ask-muted">{account}{master ? <span className="ask-badge">마스터</span> : null}</p>
               <a className="ask-btn" href="/ask/profile">회사 정보 수정</a>
               <form action="/auth/logout" method="post"><input type="hidden" name="next" value="/ask" /><button type="submit" className="ask-btn">로그아웃</button></form>
             </div>

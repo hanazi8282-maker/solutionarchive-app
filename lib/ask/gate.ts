@@ -19,8 +19,16 @@ export const mayUse = (email: string, mode: SignupMode, allow: Set<string> | nul
 export const isMasterEmail = (email: string, raw: string | undefined) =>
   !!email && (raw ?? '').split(',').some((v) => v.trim().toLowerCase() === email)
 
+/** 마스터(v71ey): 서버가 확인한 세션 사용자의 인증 완료 이메일이 ASK_MASTER_EMAILS 에 있을 때만.
+ *  user 는 auth.getUser() 결과여야 한다 — 클라이언트가 보낸 값을 넘기지 않는다. */
+export function isMaster(email: string, user: { email?: string | null; email_confirmed_at?: string | null } | null | undefined, raw: string | undefined): boolean {
+  const e = email.trim().toLowerCase()
+  return !!user?.email_confirmed_at && user.email?.trim().toLowerCase() === e && isMasterEmail(e, raw)
+}
+
 export type AskGate =
   | { state: 'anonymous' }
+  | { state: 'master'; email: string }
   | { state: 'blocked'; email: string }
   | { state: 'needs_profile'; email: string }
   | { state: 'capped'; email: string; scope: 'user' | 'global' }
@@ -31,10 +39,13 @@ export function decideGate(i: {
   mode: SignupMode
   allow: Set<string> | null
   hasProfile: boolean
+  /** isMaster() 결과. 허용 목록·설문·하루 상한을 건너뛴다. */
+  master?: boolean
   usage?: { user: number; global: number; userCap: number; globalCap: number }
 }): AskGate {
   const email = i.email?.trim().toLowerCase()
   if (!email) return { state: 'anonymous' }
+  if (i.master) return { state: 'master', email }
   if (!mayUse(email, i.mode, i.allow)) return { state: 'blocked', email }
   if (!i.hasProfile) return { state: 'needs_profile', email }
   if (i.usage && i.usage.user >= i.usage.userCap) return { state: 'capped', email, scope: 'user' }

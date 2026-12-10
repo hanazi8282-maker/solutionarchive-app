@@ -4,6 +4,7 @@
 // 화면 쪽 안내일 뿐이다. 실제 보호는 proxy 와 /api/ask 가 한다.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { IconClose } from './brand'
+import { cleanCode, isCode } from '@/lib/ask/code'
 
 export const PENDING_KEY = 'ask-pending'
 
@@ -38,10 +39,10 @@ function EmailCode() {
     if (!failed) { setSent(true); setWait(60) }
   }
 
-  async function verify(e: FormEvent) {
-    e.preventDefault()
+  async function verify(code: string) {
+    if (busy || !isCode(code)) return
     setBusy(true)
-    const failed = await post('/auth/code/verify', { email, token })
+    const failed = await post('/auth/code/verify', { email, token: code })
     if (!failed) return window.location.reload()
     setBusy(false)
     setError(failed)
@@ -56,12 +57,15 @@ function EmailCode() {
         {!sent ? <button type="submit" className="ask-btn ask-btn--primary" disabled={busy}>{busy ? '보내는 중…' : '코드 받기'}</button> : null}
       </form>
       {sent ? (
-        <form className="ask-login-form" onSubmit={verify}>
-          <p className="ask-muted" role="status">메일을 보냈습니다. 메일에 적힌 코드를 입력하시거나, 메일의 링크를 이 브라우저에서 눌러 주세요. 메일이 오지 않으면 아직 이용 대상이 아닐 수 있습니다.</p>
+        <form className="ask-login-form" onSubmit={(e) => { e.preventDefault(); void verify(token) }}>
+          <p className="ask-muted" role="status">메일로 6자리 숫자 코드를 보냈습니다. 아래 칸에 입력해 주세요.</p>
           <label htmlFor="ask-code">코드</label>
-          <input id="ask-code" name="code" className="ask-field" inputMode="numeric" autoComplete="one-time-code" spellCheck={false} required maxLength={12} value={token} onChange={(e) => setToken(e.target.value)} />
-          <button type="submit" className="ask-btn ask-btn--primary" disabled={busy}>{busy ? '확인 중…' : '확인'}</button>
+          {/* maxLength 를 두지 않는다 — "123 456" 붙여넣기가 숫자만 남기기 전에 잘린다 */}
+          <input id="ask-code" name="code" className="ask-field" inputMode="numeric" autoComplete="one-time-code" spellCheck={false} required value={token}
+            onChange={(e) => { const code = cleanCode(e.target.value); setToken(code); if (code !== token) void verify(code) }} />
+          <button type="submit" className="ask-btn ask-btn--primary" disabled={busy || !isCode(token)}>{busy ? '확인 중…' : '코드 확인'}</button>
           <button type="button" className="ask-btn" disabled={busy || wait > 0} onClick={() => void send()}>{wait > 0 ? `다시 보내기 (${wait}초)` : '다시 보내기'}</button>
+          <p className="ask-muted">메일이 오지 않으면 스팸함을 확인하거나 &lsquo;다시 보내기&rsquo;를 눌러 주세요.</p>
         </form>
       ) : null}
       <p className="ask-login-error" aria-live="polite">{error}</p>

@@ -14,5 +14,7 @@ export async function POST(req: NextRequest) {
   store.getAll().filter((c) => c.name.startsWith('sb-')).forEach((c) => store.delete(c.name))
   if (res?.error) console.error(`[auth] signOut failed (cookies cleared anyway): ${res.error.message}`)
 
-  return NextResponse.redirect(new URL('/login', req.url), 303)
+  // /ask 계정 메뉴에서 부른 로그아웃만 /ask 로. 그 밖은 종전대로 /login.
+  const next = (await req.formData().catch(() => null))?.get('next')
+  return NextResponse.redirect(new URL(next === '/ask' ? '/ask' : '/login', req.url), 303)
 }

@@ -34,8 +34,10 @@ assert.equal(parseAskStep({ final: '답' }).kind, 'final')
 assert.throws(() => validateAskArgs('search_voc', {}))
 assert.deepEqual(validateAskArgs('search_voc', { signal: 'x', keywords: ['결제', 'a'] }), { signal: null, keywords: ['결제'] })
 
-// 인증 경계: /ask 는 공개도, 컨설팅 외부 사용자 경로도 아니다 → proxy 의 허용 목록 판정을 받는다.
-for (const p of ['/ask', '/api/ask']) assert.ok(!isPublicPath(p) && !isConsultOpen(p) && !isConsultUserPath(p), p)
+// 인증 경계(v71ex, 2026-12-10): /ask 화면 껍데기만 공개, /api/ask 는 로그인 필수. 허용 목록은 getAskGate 가 계속 본다(기본 모드).
+assert.ok(isPublicPath('/ask') && !isPublicPath('/api/ask') && !isConsultOpen('/api/ask') && isConsultUserPath('/api/ask'))
+const gateSrc = readFileSync(new URL('../lib/ask/gate-server.ts', import.meta.url), 'utf8')
+assert.ok(gateSrc.includes('parseAllowlist(process.env.AUTH_ALLOWED_EMAILS)') && gateSrc.includes('signupMode(process.env.ASK_SIGNUP_MODE)'))
 const route = readFileSync(new URL('../app/api/ask/route.ts', import.meta.url), 'utf8')
 const at = (s) => { const i = route.indexOf(s); assert.ok(i > 0, s); return i }
 assert.ok(at('await requireConsultUser()') < at('await req.json()'))

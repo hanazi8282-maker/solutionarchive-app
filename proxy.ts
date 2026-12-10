@@ -19,6 +19,9 @@ function withConsultNoIndex(res: NextResponse, pathname: string): NextResponse {
 
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl
+  // 질문 화면은 공개지만 로그인한 사람의 만료 토큰은 여기서 갱신해야 한다(서버 컴포넌트는 쿠키를 못 쓴다).
+  const askScreen = pathname === '/ask' || (pathname === '/' && process.env.ASK_AS_HOME === '1')
+  if (askScreen && req.cookies.getAll().some((c) => c.name.startsWith('sb-'))) return refreshSession(req)
   if (isPublicPath(pathname) || isConsultOpen(pathname)) return withConsultNoIndex(NextResponse.next(), pathname)
 
   // @supabase/ssr 규약: 토큰이 갱신되면 요청과 응답 양쪽에 새 쿠키를 쓴다.
@@ -49,7 +52,7 @@ export async function proxy(req: NextRequest) {
     if (cu.kind === 'unavailable') console.error(`[auth] consult session check unavailable: ${cu.detail}`)
     const page = !pathname.startsWith('/api/') && (req.method === 'GET' || req.method === 'HEAD')
     const d = page
-      ? NextResponse.redirect(new URL(`/consult/login?next=${encodeURIComponent(pathname + search)}`, req.url))
+      ? NextResponse.redirect(new URL(pathname.startsWith('/ask') ? '/ask' : `/consult/login?next=${encodeURIComponent(pathname + search)}`, req.url))
       : NextResponse.json({ error: cu.kind === 'anonymous' ? '로그인이 필요합니다.' : '인증 확인 불가' }, { status: cu.kind === 'anonymous' ? 401 : 503 })
     res.cookies.getAll().forEach((c) => d.cookies.set(c))
     return d
@@ -71,6 +74,26 @@ export async function proxy(req: NextRequest) {
     : NextResponse.json({ error: verdictMessage(verdict) }, { status: denyStatus(verdict) })
   res.cookies.getAll().forEach((c) => deny.cookies.set(c))
   return deny
+}
+
+/** 통과는 시키되 세션 쿠키만 갱신한다. */
+async function refreshSession(req: NextRequest) {
+  let res = NextResponse.next({ request: req })
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !key) return res
+  const sb = createServerClient(url, key, {
+    cookies: {
+      getAll: () => req.cookies.getAll(),
+      setAll: (list) => {
+        list.forEach(({ name, value }) => req.cookies.set(name, value))
+        res = NextResponse.next({ request: req })
+        list.forEach(({ name, value, options }) => res.cookies.set(name, value, options))
+      },
+    },
+  })
+  await sb.auth.getUser().catch(() => null)
+  return res
 }
 
 export const config = {

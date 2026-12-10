@@ -42,6 +42,8 @@ jobs:
       - run: node scripts/consult-selftest.mjs
       # /ask 답변 검사(확률·출처·숫자·인용)·시간당 상한·인증 배선. 네트워크·DB 없음.
       - run: node scripts/ask-selftest.mjs
+      # v71ex: 이용 상태 5가지·설문 검증·발송 제한. 네트워크·DB 없음.
+      - run: node scripts/ask-gate-selftest.mjs
       - run: node scripts/lead-selftest.mjs
       - run: node scripts/company-table-selftest.mjs
       # 앱 감사 A(2026-10-12): 소비재 태그 제외·인용 단일 관문·아이디어 URL 비노출·승인 취소.

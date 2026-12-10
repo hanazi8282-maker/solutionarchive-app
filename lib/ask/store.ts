@@ -44,6 +44,18 @@ export async function addMessage(runId: string, role: Message['role'], content: 
   if (error) throw new Error(`대화 저장 실패: ${error.message}`)
 }
 
+/** since 이후 /ask 질문 수. owner 를 빼면 전체. 못 세면 던진다. */
+export async function questionsSince(since: number, owner?: string): Promise<number> {
+  let q = (await db())
+    .from('consult_messages').select('id, consult_runs!inner(owner_email, scenario)', { count: 'exact' })
+    .eq('role', 'user').eq('consult_runs.scenario', ASK_SCENARIO)
+    .gte('created_at', new Date(since).toISOString())
+  if (owner) q = q.eq('consult_runs.owner_email', owner)
+  const { count, error } = await q.limit(1)
+  if (error || count == null) throw new Error(`질문 수 확인 실패: ${error?.message ?? 'count 없음'}`)
+  return count
+}
+
 /** 최근 1시간 이 사용자의 /ask 질문 수. 못 세면 던진다(상한이 조용히 열리면 안 된다). */
 export async function questionsLastHour(owner: string, now = Date.now()): Promise<number> {
   const { count, error } = await (await db())

@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// v71ex — 이용 상태 5가지·설문 검증·발송 제한·마이그레이션. 네트워크·DB 없음.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dailyCap, decideGate, signupMode } from '../lib/ask/gate.ts'
+import { ANSWER_LIMIT, QUESTIONS, companyContext, splitAnswers, validateAnswers } from '../lib/ask/survey.ts'
+import { allow } from '../lib/ask/send-limit.ts'
+
+// 가입 방식: 'open' 이라고 적어야만 열린다
+assert.equal(signupMode(undefined), 'allowlist')
+assert.equal(signupMode('opne'), 'allowlist')
+assert.equal(signupMode(' OPEN '), 'open')
+assert.equal(dailyCap(undefined, 30), 30)
+assert.equal(dailyCap('', 30), 30)
+assert.equal(dailyCap('0', 30), 0)
+assert.equal(dailyCap('-1', 30), 30)
+
+const list = new Set(['a@x.com'])
+const gate = (o) => decideGate({ email: 'a@x.com', mode: 'allowlist', allow: list, hasProfile: true, ...o }).state
+assert.equal(gate({ email: null }), 'anonymous')
+assert.equal(gate({ email: 'b@x.com' }), 'blocked')
+assert.equal(gate({ allow: null }), 'blocked') // 목록이 비면 잠금
+assert.equal(gate({ email: 'b@x.com', mode: 'open' }), 'ready')
+assert.equal(gate({ hasProfile: false }), 'needs_profile')
+assert.equal(gate({ email: 'A@X.com' }), 'ready')
+const usage = (user, global) => ({ user, global, userCap: 30, globalCap: 300 })
+assert.deepEqual(decideGate({ email: 'a@x.com', mode: 'open', allow: null, hasProfile: true, usage: usage(30, 0) }), { state: 'capped', email: 'a@x.com', scope: 'user' })
+assert.equal(decideGate({ email: 'a@x.com', mode: 'open', allow: null, hasProfile: true, usage: usage(0, 300) }).scope, 'global')
+assert.equal(gate({ usage: usage(29, 299) }), 'ready')
+
+// 설문
+const full = { q1: '가짜회사', q2: '약 100명', q3: '모름', q4: '약 5명', q5: '1만~3만 원' }
+assert.equal(validateAnswers(full, {}).ok, true)
+assert.deepEqual(Object.keys(validateAnswers({}, {}).errors), ['q1', 'q2', 'q3', 'q4', 'q5'])
+assert.ok(validateAnswers({ ...full, q1: 'x'.repeat(ANSWER_LIMIT + 1) }, {}).errors.q1)
+assert.ok(validateAnswers({ ...full, q5: '아무 값' }, {}).errors.q5)
+assert.ok(validateAnswers({ ...full, o3: ['지인 소개·입소문', '유료 광고', '직접 영업'] }, {}).errors.o3)
+const notMonthly = QUESTIONS.find((q) => q.key === 'q5').other
+assert.ok(validateAnswers({ ...full, q5: notMonthly }, {}).errors.q5)
+const stored = validateAnswers({ ...full, q5: notMonthly, o3: ['기타'] }, { q5: '연 12만 원', o3: '오프라인 모임' }).answers
+assert.equal(stored.q5, `${notMonthly}: 연 12만 원`)
+assert.deepEqual(splitAnswers(stored).others, { q5: '연 12만 원', o3: '오프라인 모임' })
+assert.equal(splitAnswers(stored).answers.q5, notMonthly)
+assert.equal(validateAnswers({ ...full, q1: '<b>가짜</b> 회사' }, {}).answers.q1, '가짜 회사') // HTML 제거
+assert.equal(validateAnswers({ ...full, owner_email: 'other@x.com', q9: 'x' }, {}).answers.owner_email, undefined) // 남의 값 주입 무시
+assert.ok(companyContext(stored).includes('회사(서비스) 이름: 가짜회사'))
+assert.equal(QUESTIONS.filter((q) => q.required).length, 5)
+assert.equal(QUESTIONS.filter((q) => !q.required).length, 6)
+
+// 발송 제한
+assert.equal(allow('k', 1, 60_000, 0), true)
+assert.equal(allow('k', 1, 60_000, 59_999), false)
+assert.equal(allow('k', 1, 60_000, 60_000), true)
+
+// 배선
+const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
+const send = src('app/auth/code/send/route.ts')
+assert.ok(send.indexOf('mayUse(') < send.indexOf('signInWithOtp(')) // 허용 목록 판정이 발송보다 앞
+assert.ok(send.indexOf('allow(`') < send.indexOf('signInWithOtp('))
+const api = src('app/api/ask/route.ts')
+for (const code of ['not_allowed', 'profile_required', 'capped']) assert.ok(api.includes(`'${code}'`), code)
+assert.ok(api.indexOf('getAskGate(owner') < api.indexOf('askTurn({'))
+const mig = src('supabase/migrations/20261210000001_ask_company_profiles.sql')
+assert.ok(/enable row level security/.test(mig) && !/create policy/i.test(mig) && !/\b(drop|alter table public\.(?!ask_company))/i.test(mig))
+assert.ok(src('supabase/migrations/20261210000001_ask_company_profiles_rollback.sql').includes('drop table if exists public.ask_company_profiles'))
+
+console.log('ask-gate-selftest ok')

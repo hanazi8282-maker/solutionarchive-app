@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { QUESTION_MAX, evidenceCount, type Evidence } from '@/lib/ask/guard'
 import type { Conversation, Message } from '@/lib/ask/store'
+import { LoginWall, PENDING_KEY } from './login-wall'
+import './form.css'
 import { IconChevron, IconClock, IconClose, IconDrawer, IconEnter, IconMenu, IconPlus, IconTrend, IconWarn, SaLockup, SaMark } from './brand'
 
 const CHIPS = [
@@ -56,7 +58,9 @@ function History({ items, current }: { items: Conversation[] | null; current: st
       )
 }
 
-export function AskClient({ conversations, initialMessages, initialId, loadError }: {
+export function AskClient({ account, conversations, initialMessages, initialId, loadError }: {
+  /** 로그인한 이메일. null 이면 비로그인 — 로그인 창을 단다. */
+  account: string | null
   conversations: Conversation[] | null
   initialMessages: Message[]
   initialId: string | null
@@ -76,9 +80,18 @@ export function AskClient({ conversations, initialMessages, initialId, loadError
   const input = useRef<HTMLTextAreaElement>(null)
   const busy = step !== null
   const talking = messages.length > 0
-  const limited = error?.code === 'limit' || error?.code === 'cap'
+  const limited = error?.code === 'limit' || error?.code === 'cap' || error?.code === 'capped'
 
   useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: 'end' }) }, [messages])
+
+  // 로그인 전에 누른 예시 질문은 설문까지 마친 뒤 한 번 보낸다.
+  useEffect(() => {
+    if (!account) return
+    let q: string | null = null
+    try { q = sessionStorage.getItem(PENDING_KEY); sessionStorage.removeItem(PENDING_KEY) } catch { /* 없음 */ }
+    if (q) void send(q)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 마운트 때 한 번
+  }, [])
 
   async function send(raw: string) {
     const q = raw.trim()
@@ -195,7 +208,17 @@ export function AskClient({ conversations, initialMessages, initialId, loadError
       <header className="ask-top">
         <button ref={menu} type="button" className="ask-icon-btn" aria-controls="ask-recent" aria-expanded={panel}
           aria-label={panel ? '최근 대화 닫기' : '최근 대화 열기'} onClick={() => (panel ? closePanel() : openPanel())}><IconMenu /></button>
-        {talking ? <div className="ask-top-center"><SaLockup size="sm" /></div> : null}
+        <div className="ask-top-center"><SaLockup size="sm" /></div>
+        {account ? (
+          <details className="ask-account">
+            <summary className="ask-btn">계정</summary>
+            <div className="ask-account-menu">
+              <p className="ask-muted">{account}</p>
+              <a className="ask-btn" href="/ask/profile">회사 정보 수정</a>
+              <form action="/auth/logout" method="post"><input type="hidden" name="next" value="/ask" /><button type="submit" className="ask-btn">로그아웃</button></form>
+            </div>
+          </details>
+        ) : <button type="button" className="ask-btn">로그인</button>}
       </header>
 
       <dialog ref={recent} id="ask-recent" className="ask-panel" aria-label="최근 대화"
@@ -246,13 +269,14 @@ export function AskClient({ conversations, initialMessages, initialId, loadError
               <ul className="ask-chips" aria-label="예시 질문">
                 {CHIPS.map((c) => <li key={c}><button type="button" className="ask-chip" disabled={busy} onClick={() => void send(c)}><span>{c}</span></button></li>)}
               </ul>
-              <p className="ask-note">답은 보유한 사례와 후기, 점검 규칙을 근거로 합니다. 결과는 판단 재료이고, 결정은 대표님이 합니다.</p>
+              <p className="ask-note">답은 보유한 사례와 후기, 점검 규칙을 근거로 합니다. 결과는 판단 재료이고, 결정은 대표님이 합니다. <a href="/intro">서비스 소개</a></p>
             </div>
           </section>
         )}
         <p className="ask-sr" role="status">{status}</p>
       </main>
       {talking ? <div className="ask-dock">{composer}</div> : null}
+      {account ? null : <LoginWall />}
     </div>
   )
 }

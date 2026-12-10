@@ -1,0 +1,38 @@
+/* 로그인 창·설문(v71ex). 값은 sa.css 의 --sa-* 만 쓴다(색·반경 리터럴 없음). */
+.ask-field { width: 100%; min-height: var(--sa-h-lg); padding: var(--sa-gap-2) var(--sa-gap-3); background: var(--sa-surface); color: var(--sa-ink);
+  border: 1px solid var(--sa-line-strong); border-radius: var(--sa-round-control); font: inherit; font-size: var(--sa-size-body); }
+.ask-field[readonly] { background: var(--sa-surface-2); color: var(--sa-muted); }
+.ask-btn { min-height: var(--sa-h-lg); padding: 0 var(--sa-gap-4); background: var(--sa-surface); color: var(--sa-ink);
+  border: 1px solid var(--sa-line-strong); border-radius: var(--sa-round-pill); font: inherit; font-size: var(--sa-size-14); font-weight: 500; cursor: pointer; }
+.ask-btn--primary { background: var(--sa-accent); border-color: var(--sa-accent); color: var(--sa-accent-ink); }
+.ask-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ask-login { width: min(92vw, 420px); padding: 0; border: 1px solid var(--sa-line); border-radius: var(--sa-round-card); background: var(--sa-surface); color: var(--sa-ink); }
+.ask-login::backdrop { background: var(--sa-ink); opacity: 0.4; }
+.ask-login-body { display: grid; gap: var(--sa-gap-3); padding: var(--sa-gap-6); }
+.ask-login-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sa-gap-2); }
+.ask-login-head h2 { margin: 0; font-size: var(--sa-size-body); }
+.ask-login-method, .ask-login-form { display: grid; gap: var(--sa-gap-2); }
+.ask-login-error, .sv-error { margin: 0; color: var(--sa-verdict-neg); font-size: var(--sa-size-14); }
+
+body:has(.sv) .pub-topbar { display: none; }
+.sv { padding: var(--sa-gap-6) var(--sa-gap-4); }
+.sv-card { max-width: 640px; margin-inline: auto; display: grid; gap: var(--sa-gap-4); padding: var(--sa-gap-6) var(--sa-gap-4);
+  border: 1px solid var(--sa-line); border-radius: var(--sa-round-card); background: var(--sa-surface); color: var(--sa-ink); }
+.sv-card h1 { margin: 0; font-size: var(--sa-size-24); }
+.sv-card p { margin: 0; }
+.sv-steps { display: flex; gap: var(--sa-gap-2); margin: 0; padding: 0; list-style: none; font-size: var(--sa-size-14); }
+.sv-steps li { padding: var(--sa-gap-1) var(--sa-gap-3); border: 2px solid var(--sa-line); border-radius: var(--sa-round-pill); color: var(--sa-muted); }
+.sv-steps li[aria-current="step"] { border-color: var(--sa-accent); background: var(--sa-selected-bg); color: var(--sa-ink); font-weight: 600; }
+.sv-q { display: grid; gap: var(--sa-gap-2); min-width: 0; margin: 0 0 var(--sa-gap-2); padding: 0; border: 0; justify-items: start; }
+.sv-q legend, .sv-label { padding: 0; margin-bottom: var(--sa-gap-2); font-weight: 600; font-size: var(--sa-size-body); }
+.sv-badge { margin-left: var(--sa-gap-2); padding: 0 var(--sa-gap-2); border: 1px solid var(--sa-line); border-radius: var(--sa-round-pill); color: var(--sa-muted); font-size: var(--sa-size-13); font-weight: 500; }
+.sv-chip { min-height: var(--sa-h-lg); padding: 0 var(--sa-gap-4); background: var(--sa-surface-2); color: var(--sa-ink); border: 1px solid var(--sa-line); border-radius: var(--sa-round-pill); font: inherit; font-size: var(--sa-size-14); cursor: pointer; }
+.sv-options { display: grid; gap: var(--sa-gap-2); width: 100%; }
+.sv-option { display: flex; align-items: center; gap: var(--sa-gap-3); width: 100%; min-height: var(--sa-h-lg); padding: var(--sa-gap-2) var(--sa-gap-3);
+  border: 2px solid var(--sa-line); border-radius: var(--sa-round-control); font-size: var(--sa-size-14); cursor: pointer; }
+.sv-option[data-on] { border-color: var(--sa-accent); background: var(--sa-selected-bg); }
+.sv-consent { display: grid; gap: var(--sa-gap-1); width: 100%; padding: var(--sa-gap-3); background: var(--sa-surface-2); border-radius: var(--sa-round-control); color: var(--sa-muted); font-size: var(--sa-size-13); }
+.sv-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sa-gap-2); }
+.sv .ask-muted { color: var(--sa-muted); font-size: var(--sa-size-14); }
+.sv .ask-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

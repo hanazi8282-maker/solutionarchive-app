@@ -6,6 +6,11 @@
   border: 1px solid var(--sa-line-strong); border-radius: var(--sa-round-pill); font: inherit; font-size: var(--sa-size-14); font-weight: 500; cursor: pointer; }
 .ask-btn--primary { background: var(--sa-accent); border-color: var(--sa-accent); color: var(--sa-accent-ink); }
 .ask-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ask-btn, .sv-chip, .sv-option { touch-action: manipulation; }
+.ask-btn:hover:not(:disabled), .sv-chip:hover, .sv-option:hover { border-color: var(--sa-accent); }
+.ask-btn--primary:hover:not(:disabled) { border-color: var(--sa-ink); }
+.ask-login, .ask-account-menu { overscroll-behavior: contain; overflow-wrap: anywhere; }
+.ask-login-head h2, .sv-card h1 { text-wrap: balance; }
 
 .ask-login { width: min(92vw, 420px); padding: 0; border: 1px solid var(--sa-line); border-radius: var(--sa-round-card); background: var(--sa-surface); color: var(--sa-ink); }
 .ask-login::backdrop { background: var(--sa-ink); opacity: 0.4; }

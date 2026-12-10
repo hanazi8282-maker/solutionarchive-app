@@ -18,6 +18,15 @@ export function SurveyForm({ mode, email, initial }: { mode: 'new' | 'edit'; ema
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [dirty, setDirty] = useState(false)
+
+  // 수정 화면은 임시저장이 없어, 저장 전에 나가려 하면 묻는다.
+  useEffect(() => {
+    if (mode !== 'edit' || !dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [mode, dirty])
 
   // 새로고침해도 입력이 남게. 수정 화면은 저장된 값이 우선이다.
   useEffect(() => {
@@ -74,13 +83,14 @@ export function SurveyForm({ mode, email, initial }: { mode: 'new' | 'edit'; ema
       if (mode === 'new') return window.location.assign('/ask')
       setBusy(false)
       setSaved(true)
+      setDirty(false)
     } catch {
       setBusy(false)
       setFailed('저장하지 못했습니다. 다시 시도해 주세요.')
     }
   }
 
-  const set = (key: string, value: string | string[]) => { setSaved(false); setAnswers((a) => ({ ...a, [key]: value })); setErrors((e) => { const rest = { ...e }; delete rest[key]; return rest }) }
+  const set = (key: string, value: string | string[]) => { setSaved(false); setDirty(true); setAnswers((a) => ({ ...a, [key]: value })); setErrors((e) => { const rest = { ...e }; delete rest[key]; return rest }) }
 
   function field(q: Question) {
     const value = answers[q.key]
@@ -92,8 +102,8 @@ export function SurveyForm({ mode, email, initial }: { mode: 'new' | 'edit'; ema
       <fieldset className="sv-q" id={`sv-${q.key}`} key={q.key} aria-describedby={describe}>
         <legend>{q.title}{!q.required ? <span className="sv-badge">선택</span> : null}</legend>
         {q.desc ? <p className="ask-muted" id={`sv-${q.key}-desc`}>{q.desc}</p> : null}
-        {q.type === 'text' ? <input className="ask-field" aria-label={q.title} value={text} maxLength={2000} placeholder={q.placeholder} onChange={(e) => set(q.key, e.target.value)} /> : null}
-        {q.type === 'textarea' ? <textarea className="ask-field" aria-label={q.title} rows={4} value={text} maxLength={2000} placeholder={q.placeholder} onChange={(e) => set(q.key, e.target.value)} /> : null}
+        {q.type === 'text' ? <input className="ask-field" name={q.key} autoComplete="off" aria-label={q.title} value={text} maxLength={2000} placeholder={q.placeholder} onChange={(e) => set(q.key, e.target.value)} /> : null}
+        {q.type === 'textarea' ? <textarea className="ask-field" name={q.key} autoComplete="off" aria-label={q.title} rows={4} value={text} maxLength={2000} placeholder={q.placeholder} onChange={(e) => set(q.key, e.target.value)} /> : null}
         {q.unknown ? <button type="button" className="sv-chip" onClick={() => set(q.key, '모름')}>모름</button> : null}
         {q.options ? (
           <div className="sv-options">
@@ -111,7 +121,7 @@ export function SurveyForm({ mode, email, initial }: { mode: 'new' | 'edit'; ema
           </div>
         ) : null}
         {q.max ? <p className="ask-muted">{q.max}개까지 고를 수 있습니다.</p> : null}
-        {otherOn ? <input className="ask-field" aria-label={`${q.title} 직접 입력`} placeholder="직접 입력" maxLength={200} value={others[q.key] ?? ''} onChange={(e) => setOthers((o) => ({ ...o, [q.key]: e.target.value }))} /> : null}
+        {otherOn ? <input className="ask-field" name={`${q.key}-other`} autoComplete="off" aria-label={`${q.title} 직접 입력`} placeholder="직접 입력…" maxLength={200} value={others[q.key] ?? ''} onChange={(e) => { setDirty(true); setOthers((o) => ({ ...o, [q.key]: e.target.value })) }} /> : null}
         {errors[q.key] ? <p className="sv-error" id={`sv-${q.key}-err`} role="alert">{errors[q.key]}</p> : null}
       </fieldset>
     )
@@ -134,7 +144,7 @@ export function SurveyForm({ mode, email, initial }: { mode: 'new' | 'edit'; ema
             {step === 0 && i === 0 ? (
               <div className="sv-q">
                 <label htmlFor="sv-email" className="sv-label">로그인한 이메일</label>
-                <input id="sv-email" className="ask-field" value={email} readOnly />
+                <input id="sv-email" name="email" autoComplete="off" spellCheck={false} className="ask-field" value={email} readOnly />
               </div>
             ) : null}
           </div>
@@ -155,7 +165,7 @@ export function SurveyForm({ mode, email, initial }: { mode: 'new' | 'edit'; ema
             <>
               <button type="button" className="ask-btn" onClick={() => setStep(0)}>이전</button>
               {mode === 'new' ? <button type="button" className="ask-btn" disabled={busy} onClick={() => void save(true)}>건너뛰고 시작하기</button> : null}
-              <button type="submit" className="ask-btn ask-btn--primary" disabled={busy}>{mode === 'new' ? '저장하고 시작하기' : '저장'}</button>
+              <button type="submit" className="ask-btn ask-btn--primary" disabled={busy}>{busy ? '저장 중…' : mode === 'new' ? '저장하고 시작하기' : '저장'}</button>
             </>
           )}
         </div>

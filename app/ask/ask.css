@@ -270,6 +270,7 @@ body:has(.ask) { height: 100dvh; }
 
 /* ── v71ex: 이 화면은 자체 상단 바만 쓴다(좌 로고, 우 로그인·계정) ── */
 body:has(.ask) .pub-topbar { display: none; }
+body:has(.ask) { grid-template-rows: minmax(0, 1fr); } /* 상단 바를 숨기면 셸 격자의 첫 줄(auto)에 본문이 들어가 화면이 비므로 한 줄로 */
 .ask .ask-top { grid-template-columns: var(--ask-hit) minmax(0, 1fr) auto; column-gap: var(--ask-s-8); }
 .ask .ask-top-center { display: block; justify-self: start; min-width: 0; overflow: hidden; }
 .ask-account { position: relative; }
@@ -277,5 +278,5 @@ body:has(.ask) .pub-topbar { display: none; }
 .ask-account summary::-webkit-details-marker { display: none; }
 .ask-account-menu { position: absolute; right: 0; top: 100%; z-index: 2; display: grid; gap: var(--ask-s-4); min-width: 180px; padding: var(--ask-s-8);
   background: var(--ask-bg); border: 1px solid var(--ask-line); border-radius: var(--ask-r-16); }
-.ask-account-menu a, .ask-account-menu button { width: 100%; text-align: left; }
+.ask-account-menu a, .ask-account-menu button { display: flex; align-items: center; justify-content: flex-start; width: 100%; }
 .ask-note a { color: inherit; text-decoration: underline; }

@@ -51,16 +51,16 @@ function EmailCode() {
     <div className="ask-login-method">
       <form className="ask-login-form" onSubmit={send}>
         <label htmlFor="ask-email">이메일</label>
-        <input id="ask-email" className="ask-field" type="email" required autoFocus autoComplete="email" spellCheck={false} maxLength={254}
-          value={email} onChange={(e) => { setEmail(e.target.value); setSent(false) }} placeholder="you@company.com" />
-        {!sent ? <button type="submit" className="ask-btn ask-btn--primary" disabled={busy}>코드 받기</button> : null}
+        <input id="ask-email" className="ask-field" name="email" type="email" required autoComplete="email" spellCheck={false} maxLength={254}
+          value={email} onChange={(e) => { setEmail(e.target.value); setSent(false) }} placeholder="you@company.com…" />
+        {!sent ? <button type="submit" className="ask-btn ask-btn--primary" disabled={busy}>{busy ? '보내는 중…' : '코드 받기'}</button> : null}
       </form>
       {sent ? (
         <form className="ask-login-form" onSubmit={verify}>
           <p className="ask-muted" role="status">메일을 보냈습니다. 메일에 적힌 코드를 입력하시거나, 메일의 링크를 이 브라우저에서 눌러 주세요. 메일이 오지 않으면 아직 이용 대상이 아닐 수 있습니다.</p>
           <label htmlFor="ask-code">코드</label>
-          <input id="ask-code" className="ask-field" inputMode="numeric" autoComplete="one-time-code" maxLength={12} value={token} onChange={(e) => setToken(e.target.value)} />
-          <button type="submit" className="ask-btn ask-btn--primary" disabled={busy || !token.trim()}>확인</button>
+          <input id="ask-code" name="code" className="ask-field" inputMode="numeric" autoComplete="one-time-code" spellCheck={false} required maxLength={12} value={token} onChange={(e) => setToken(e.target.value)} />
+          <button type="submit" className="ask-btn ask-btn--primary" disabled={busy}>{busy ? '확인 중…' : '확인'}</button>
           <button type="button" className="ask-btn" disabled={busy || wait > 0} onClick={() => void send()}>{wait > 0 ? `다시 보내기 (${wait}초)` : '다시 보내기'}</button>
         </form>
       ) : null}

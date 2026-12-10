@@ -615,3 +615,27 @@
 - 작성일: 2026-12-09
 
 > Sure, most of those short-term vibcoded - and, I wouldn't exactly them clones, but similar in functionality, I'm not sure I'm seeing any direct clones yet - don't have nearly as many features as ours does. However, most potential users only need a subset of features anyway. And TBH because ours is very featureful, that also makes it harder to learn and use. Whereas if a user just needs some limited subset of what we're offering then they could just vibecode it in pretty short order over the cour…
+
+## HN 50825289
+
+- 판정: (미검토)
+- 매칭: `we shut down`
+- 원본: https://news.ycombinator.com/item?id=50825289
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-10 UTC)
+- 스레드: Hetzner threatened to lock out BetterStack
+- 작성자: edelbitter
+- 작성일: 2026-12-09
+
+> Key detail from the screenshot that only loads when executing Javascript: > it's quite possible that one of our users ends up monitoring a non-routable /24. (Please notes it's against our ToS to monitor 3rd party websites and we shut down accounts that excessively monitor 3rd party websites.) So.. network scan proxy against unverified 3rd parties, with insufficient anti-abuse mechanisms & procedures in place to stay well below whatever high water mark of auto-detected misbehavior + abuse complai…
+
+## HN 50822790
+
+- 판정: (미검토)
+- 매칭: `we shut down`
+- 원본: https://news.ycombinator.com/item?id=50822790
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-10 UTC)
+- 스레드: Looks Like the Intelligence Explosion Will Happen in 2027 After All
+- 작성자: dust42
+- 작성일: 2026-12-09
+
+> Am joining you, weather is marvelous. Seriously, the last days there is a plethora of doomsday articles being published. The Guardian, BCC, etc etc. And always the conclusion is we must restrict access to it. Only politicians and oligarchs are allowed access. Maybe we shut down libraries too. In medieval times it was common to restrict access to knowledge. At the gates of Rome travelers were searched for forbidden books...

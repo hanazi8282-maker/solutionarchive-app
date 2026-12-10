@@ -74,8 +74,10 @@ const PUBLIC_PREFIXES = [
  *  - `/cases/report`   아이디어 매칭 리포트 체험판(읽기 전용). 남헌 2026-09-25 결정 2 (§10.2 예외 3 승인).
  *                       아이디어 원문은 2026-10-12 부터 URL 이 아니라 30분 쿠키로 온다(lib/cases/idea-handoff.ts).
  *                       정확일치라 검수 `/cases`·`/cases/search`·`/cases/<slug>` 는 계속 잠겨 있다.
+ *  - `/ask`        질문 화면 껍데기(v71ex, 남헌 2026-12-10). 정확일치 — `/ask/onboarding`·`/ask/profile`·`/api/ask` 는 로그인 필수.
+ *  - `/intro`      기존 랜딩을 옮긴 자리(같은 지시).
  */
-const PUBLIC_EXACT = ['/', '/privacy', '/unsubscribe', '/opengraph-image', '/voc', '/voc/community', '/voc/card', '/cases/report']
+const PUBLIC_EXACT = ['/', '/ask', '/intro', '/privacy', '/unsubscribe', '/opengraph-image', '/voc', '/voc/community', '/voc/card', '/cases/report']
 
 
 /**
@@ -97,7 +99,8 @@ export function isConsultOpen(pathname: string): boolean {
 export function isConsultUserPath(pathname: string): boolean {
   const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`)
   if (under(CONSULT_ADMIN) || isConsultOpen(pathname)) return false
-  return under('/consult') || under('/api/consult')
+  // /ask 계열(v71ex)도 "로그인만" — 허용 목록·설문·상한은 화면과 API 가 getAskGate 로 판정한다.
+  return under('/consult') || under('/api/consult') || under('/api/ask') || pathname === '/ask/onboarding' || pathname === '/ask/profile'
 }
 
 /**

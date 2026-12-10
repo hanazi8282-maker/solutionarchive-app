@@ -1,10 +1,12 @@
 // POST /api/ask — 질문 1건. 응답은 NDJSON 스트림(meta → step… → delta… → done | error).
-// proxy 가 먼저 막고(허용 목록), 여기서도 requireConsultUser 를 맨 앞에서 부른다. 소유자는 세션 이메일.
+// proxy 가 로그인을 보고, 여기서 requireConsultUser → getAskGate(허용 목록·설문·하루 상한) 순으로 최종 판정한다. 소유자는 세션 이메일.
 import { NextResponse, type NextRequest } from 'next/server'
 import { requireConsultUser } from '@/lib/consult/session'
 import { capExceeded } from '@/lib/consult/usage'
 import { askTurn } from '@/lib/ask/agent'
 import { QUESTION_MAX, hourlyLimit } from '@/lib/ask/guard'
+import { getAskGate } from '@/lib/ask/gate-server'
+import { companyContext } from '@/lib/ask/survey'
 import { addMessage, createConversation, getConversation, loadMessages, questionsLastHour } from '@/lib/ask/store'
 
 export const maxDuration = 120
@@ -27,6 +29,11 @@ export async function POST(req: NextRequest) {
   inFlight.add(owner)
   let handedOff = false
   try {
+    const gate = await getAskGate(owner, { usage: true })
+    if (gate.state === 'blocked') return fail(403, 'not_allowed', '아직 이용 대상이 아닌 계정입니다.')
+    if (gate.state === 'needs_profile') return fail(403, 'profile_required', '회사 정보를 먼저 입력해 주세요.')
+    if (gate.state === 'capped') return NextResponse.json({ code: 'capped', scope: gate.scope, error: gate.scope === 'user' ? '오늘 질문할 수 있는 횟수를 모두 쓰셨습니다. 내일 다시 이용해 주세요.' : '오늘 준비한 답변 분량이 모두 소진됐습니다. 내일 다시 이용해 주세요.' }, { status: 429 })
+    const company = gate.profile ? companyContext(gate.profile.answers) : ''
     const limit = hourlyLimit(process.env.ASK_HOURLY_LIMIT)
     if ((await questionsLastHour(owner)) >= limit) return fail(429, 'limit', `1시간에 ${limit}건까지 질문할 수 있습니다. 잠시 뒤 다시 시도해 주십시오.`)
     if (await capExceeded()) return fail(429, 'cap', '오늘 사용할 수 있는 분량을 모두 썼습니다. 내일 다시 시도해 주십시오.')
@@ -44,7 +51,7 @@ export async function POST(req: NextRequest) {
         const send = (o: object) => { try { c.enqueue(enc.encode(`${JSON.stringify(o)}\n`)) } catch { /* 연결 끊김 */ } }
         try {
           send({ type: 'meta', conversationId: run.id })
-          const r = await askTurn({ runId: run.id, owner, question, history, onStep: (label) => send({ type: 'step', label }) })
+          const r = await askTurn({ runId: run.id, owner, question, history, company, onStep: (label) => send({ type: 'step', label }) })
           await addMessage(run.id, 'assistant', r.text, { evidence: r.evidence })
           // 답은 검사를 통과한 뒤에만 나간다 — 그래서 모델 토큰이 아니라 완성된 답을 조각내 흘린다.
           for (const part of r.text.match(/[\s\S]{1,12}/g) ?? []) {

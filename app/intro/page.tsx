@@ -1,13 +1,13 @@
 import { redirect } from 'next/navigation'
-import { PubShell } from './_pub/components/PubShell'
-import { Hero } from "./_pub/components/Hero"
-import { Panel } from './_pub/components/Panel'
-import { PubButton } from './_pub/components/Button'
+import { PubShell } from '../_pub/components/PubShell'
+import { Hero } from "../_pub/components/Hero"
+import { Panel } from '../_pub/components/Panel'
+import { PubButton } from '../_pub/components/Button'
 import { getAuthVerdict } from '@/lib/auth/session'
 import { createClient } from '@/lib/supabase/server'
 import { db } from '@/lib/consult/runs'
 
-// 로그인 안 한 방문자가 보는 첫 화면 + 상세페이지(v71co 개정 §2-1·§2-11).
+// 로그인 안 한 방문자가 보는 첫 화면 + 상세페이지(v71co 개정 §2-1·§2-11). v71ex 에서 app/page.tsx → /intro 로 옮겼다(내용 무변경).
 // ⚠️ 이 라우트 하나만 공개다(정확일치, lib/auth/policy.ts PUBLIC_EXACT). 가짜 후기·가짜 숫자·가짜 마감은 쓰지 않는다 — 후기 칸은 실제 후기가 생길 때까지 없다.
 // 정적 프리렌더 금지: 로그인 여부로 갈리고, 숫자(쌓은 자료)를 DB 에서 읽는다.
 export const dynamic = 'force-dynamic'

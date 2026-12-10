@@ -257,7 +257,7 @@ t('slug 없으면 brand_name 으로 대신', logoFor({ brand_name: 'Juttu' }).sl
     const p = `${d}/${f}`
     return statSync(new URL(`../${p}`, import.meta.url)).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : []
   })
-  const pub = ['app/page.tsx', 'app/opengraph-image.tsx', ...walk('app/library'), ...walk('app/_pub')]
+  const pub = ['app/page.tsx', 'app/intro/page.tsx', 'app/opengraph-image.tsx', ...walk('app/library'), ...walk('app/_pub')]
   const draws = pub.filter((p) => /\{\s*[\w.?]*reviewed_by\s*\}|\$\{[^}]*reviewed_by[^}]*\}/.test(src(p)))
   t('공개 화면이 reviewed_by 를 그리는 자리 0곳', draws.join(','), '')
 }

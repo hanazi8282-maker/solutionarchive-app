@@ -15,6 +15,10 @@ export function dailyCap(raw: string | undefined, fallback: number): number {
 /** 이 이메일이 가입·이용 대상인가. 허용 목록 모드에서 목록이 비면 아무도 아니다. */
 export const mayUse = (email: string, mode: SignupMode, allow: Set<string> | null) => mode === 'open' || !!allow?.has(email)
 
+/** ASK_MASTER_EMAILS(쉼표 구분)와 정확히 일치. 비어 있으면 아무도 아니다. 별칭(점·플러스) 정규화는 하지 않는다. */
+export const isMasterEmail = (email: string, raw: string | undefined) =>
+  !!email && (raw ?? '').split(',').some((v) => v.trim().toLowerCase() === email)
+
 export type AskGate =
   | { state: 'anonymous' }
   | { state: 'blocked'; email: string }

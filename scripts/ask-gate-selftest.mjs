@@ -2,9 +2,10 @@
 // v71ex — 이용 상태 5가지·설문 검증·발송 제한·마이그레이션. 네트워크·DB 없음.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { dailyCap, decideGate, signupMode } from '../lib/ask/gate.ts'
+import { dailyCap, decideGate, isMasterEmail, signupMode } from '../lib/ask/gate.ts'
+import { cleanCode, isCode } from '../lib/ask/code.ts'
 import { ANSWER_LIMIT, QUESTIONS, companyContext, splitAnswers, validateAnswers } from '../lib/ask/survey.ts'
-import { allow } from '../lib/ask/send-limit.ts'
+import { LOCK_MS, MAX_TRIES, allow, attempt, clearTries } from '../lib/ask/send-limit.ts'
 
 // 가입 방식: 'open' 이라고 적어야만 열린다
 assert.equal(signupMode(undefined), 'allowlist')
@@ -52,10 +53,34 @@ assert.equal(allow('k', 1, 60_000, 0), true)
 assert.equal(allow('k', 1, 60_000, 59_999), false)
 assert.equal(allow('k', 1, 60_000, 60_000), true)
 
+// v71ez 코드 입력: 숫자 6자리만
+assert.equal(isCode('012345'), true)
+for (const bad of ['12345', '1234567', '12345a', '123 456', '']) assert.equal(isCode(bad), false, bad)
+assert.equal(cleanCode(' 123 456 '), '123456')
+assert.equal(cleanCode('코드: 123-456'), '123456')
+assert.equal(cleanCode('12a45'), '1245')
+assert.equal(cleanCode('1234567'), '123456')
+
+// 연속 5회 실패 → 15분 잠금, 성공하면 초기화
+for (let i = 0; i < MAX_TRIES; i++) assert.equal(attempt('v', 1000), true)
+assert.equal(attempt('v', 1000), false)
+assert.equal(attempt('v', 1000 + LOCK_MS - 1), false)
+assert.equal(attempt('v', 1000 + LOCK_MS), true)
+for (let i = 0; i < 4; i++) attempt('w', 0)
+clearTries('w')
+for (let i = 0; i < MAX_TRIES; i++) assert.equal(attempt('w', 0), true)
+
+// 마스터: 정확 일치만, 환경변수가 비면 아무도 아니다
+assert.equal(isMasterEmail('m@x.com', ' a@x.com , M@X.com '), true)
+for (const [e, raw] of [['m@x.com', undefined], ['m@x.com', ''], ['', ''], ['m+1@x.com', 'm@x.com'], ['m.m@x.com', 'mm@x.com']]) assert.equal(isMasterEmail(e, raw), false)
+
 // 배선
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const send = src('app/auth/code/send/route.ts')
-assert.ok(send.indexOf('mayUse(') < send.indexOf('signInWithOtp(')) // 허용 목록 판정이 발송보다 앞
+assert.ok(send.indexOf('mayUse(') < send.indexOf('signInWithOtp('))
+assert.ok(send.includes('isMasterEmail(email, process.env.ASK_MASTER_EMAILS)'))
+const verifyRoute = src('app/auth/code/verify/route.ts')
+assert.ok(verifyRoute.indexOf('attempt(email)') < verifyRoute.indexOf('verifyOtp(') && verifyRoute.indexOf('isCode(token)') < verifyRoute.indexOf('verifyOtp(')) // 허용 목록 판정이 발송보다 앞
 assert.ok(send.indexOf('allow(`') < send.indexOf('signInWithOtp('))
 const api = src('app/api/ask/route.ts')
 for (const code of ['not_allowed', 'profile_required', 'capped']) assert.ok(api.includes(`'${code}'`), code)

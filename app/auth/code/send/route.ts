@@ -2,7 +2,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createSessionClient } from '@/lib/auth/session'
 import { parseAllowlist } from '@/lib/auth/policy'
-import { mayUse, signupMode } from '@/lib/ask/gate'
+import { isMasterEmail, mayUse, signupMode } from '@/lib/ask/gate'
 import { allow } from '@/lib/ask/send-limit'
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/
@@ -16,8 +16,8 @@ export async function POST(req: NextRequest) {
   if (!EMAIL.test(email) || email.length > 254) return NextResponse.json({ error: '이메일 주소를 확인해 주세요.' }, { status: 400 })
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown'
   if (!allow(`ip:${ip}`, 20, 3600_000) || !allow(`min:${email}`, 1, 60_000) || !allow(`hour:${email}`, 5, 3600_000)) return fail(429)
-  // 허용 목록 밖이면 보내지 않고 같은 응답을 준다.
-  if (!mayUse(email, signupMode(process.env.ASK_SIGNUP_MODE), parseAllowlist(process.env.AUTH_ALLOWED_EMAILS))) return NextResponse.json({ ok: true })
+  // 허용 목록 밖이면 보내지 않고 같은 응답을 준다. 마스터는 목록과 무관하게 보낸다.
+  if (!isMasterEmail(email, process.env.ASK_MASTER_EMAILS) && !mayUse(email, signupMode(process.env.ASK_SIGNUP_MODE), parseAllowlist(process.env.AUTH_ALLOWED_EMAILS))) return NextResponse.json({ ok: true })
   const sb = await createSessionClient()
   if (!sb) { console.error('[ask-auth] send failed: no supabase env'); return fail(503) }
   const { error } = await sb.auth.signInWithOtp({

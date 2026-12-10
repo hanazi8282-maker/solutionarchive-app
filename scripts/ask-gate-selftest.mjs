@@ -2,7 +2,7 @@
 // v71ex — 이용 상태 5가지·설문 검증·발송 제한·마이그레이션. 네트워크·DB 없음.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { dailyCap, decideGate, isMasterEmail, signupMode } from '../lib/ask/gate.ts'
+import { dailyCap, decideGate, isMaster, isMasterEmail, signupMode } from '../lib/ask/gate.ts'
 import { cleanCode, isCode } from '../lib/ask/code.ts'
 import { ANSWER_LIMIT, QUESTIONS, companyContext, splitAnswers, validateAnswers } from '../lib/ask/survey.ts'
 import { LOCK_MS, MAX_TRIES, allow, attempt, clearTries } from '../lib/ask/send-limit.ts'
@@ -74,6 +74,20 @@ for (let i = 0; i < MAX_TRIES; i++) assert.equal(attempt('w', 0), true)
 assert.equal(isMasterEmail('m@x.com', ' a@x.com , M@X.com '), true)
 for (const [e, raw] of [['m@x.com', undefined], ['m@x.com', ''], ['', ''], ['m+1@x.com', 'm@x.com'], ['m.m@x.com', 'mm@x.com']]) assert.equal(isMasterEmail(e, raw), false)
 
+// v71ey 마스터: 인증 완료 세션 + 정확 일치. 환경변수에는 가짜 값만 넣는다.
+const raw = 'master@x.com'
+const ok = { email: 'Master@X.com', email_confirmed_at: '2026-01-01T00:00:00Z' }
+assert.equal(isMaster(' MASTER@x.com ', ok, raw), true)
+assert.equal(isMaster('master@x.com', { ...ok, email_confirmed_at: null }, raw), false) // 이메일 미인증
+assert.equal(isMaster('master@x.com', null, raw), false) // 세션 없음(우회 창 포함)
+assert.equal(isMaster('master@x.com', { ...ok, email: 'other@x.com' }, raw), false) // 넘긴 이메일과 세션이 다름
+for (const env of [undefined, '', ' , ']) assert.equal(isMaster('master@x.com', ok, env), false)
+for (const alias of ['mas.ter@x.com', 'master+a@x.com']) assert.equal(isMaster(alias, { ...ok, email: alias }, raw), false)
+assert.equal(gate({ email: 'master@x.com', master: true, hasProfile: false }), 'master') // 목록 밖·설문 없음
+assert.equal(gate({ master: true, usage: usage(30, 300) }), 'master') // 하루 상한 무시
+assert.equal(gate({ hasProfile: false, master: false }), 'needs_profile') // 일반 사용자는 그대로
+assert.equal(gate({ email: null, master: true }), 'anonymous')
+
 // 배선
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const send = src('app/auth/code/send/route.ts')
@@ -89,4 +103,7 @@ const mig = src('supabase/migrations/20261210000001_ask_company_profiles.sql')
 assert.ok(/enable row level security/.test(mig) && !/create policy/i.test(mig) && !/\b(drop|alter table public\.(?!ask_company))/i.test(mig))
 assert.ok(src('supabase/migrations/20261210000001_ask_company_profiles_rollback.sql').includes('drop table if exists public.ask_company_profiles'))
 
+const gs = src('lib/ask/gate-server.ts')
+assert.ok(gs.includes('(await sb.auth.getUser()).data.user') && gs.includes('profile && !master'))
+assert.ok(src('app/ask/ask-screen.tsx').includes("master={state === 'master'}"))
 console.log('ask-gate-selftest ok')

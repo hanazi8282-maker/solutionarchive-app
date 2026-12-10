@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
     if (gate.state === 'blocked') return fail(403, 'not_allowed', '아직 이용 대상이 아닌 계정입니다.')
     if (gate.state === 'needs_profile') return fail(403, 'profile_required', '회사 정보를 먼저 입력해 주세요.')
     if (gate.state === 'capped') return NextResponse.json({ code: 'capped', scope: gate.scope, error: gate.scope === 'user' ? '오늘 질문할 수 있는 횟수를 모두 쓰셨습니다. 내일 다시 이용해 주세요.' : '오늘 준비한 답변 분량이 모두 소진됐습니다. 내일 다시 이용해 주세요.' }, { status: 429 })
+    // 'master' 는 위 세 갈래를 지나 여기로 온다. 시간당 한도·비용 상한은 마스터에게도 건다.
     const company = gate.profile ? companyContext(gate.profile.answers) : ''
     const limit = hourlyLimit(process.env.ASK_HOURLY_LIMIT)
     if ((await questionsLastHour(owner)) >= limit) return fail(429, 'limit', `1시간에 ${limit}건까지 질문할 수 있습니다. 잠시 뒤 다시 시도해 주십시오.`)

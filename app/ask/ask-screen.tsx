@@ -48,5 +48,5 @@ export async function AskScreen({ conversationParam }: { conversationParam?: str
   }
 
   // 화면 전체를 쓰는 작업 화면이라 PubShell(본문 프레임·바닥글) 없이 렌더한다. 바닥글의 고지 한 줄은 첫 화면 칩 아래로 옮겼다.
-  return <AskClient key={c ?? 'new'} account={user.email} conversations={conversations} initialMessages={messages} initialId={conversationId} loadError={loadError} />
+  return <AskClient key={c ?? 'new'} account={user.email} master={state === 'master'} conversations={conversations} initialMessages={messages} initialId={conversationId} loadError={loadError} />
 }

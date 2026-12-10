@@ -279,4 +279,5 @@ body:has(.ask) { grid-template-rows: minmax(0, 1fr); } /* 상단 바를 숨기�
 .ask-account-menu { position: absolute; right: 0; top: 100%; z-index: 2; display: grid; gap: var(--ask-s-4); min-width: 180px; padding: var(--ask-s-8);
   background: var(--ask-bg); border: 1px solid var(--ask-line); border-radius: var(--ask-r-16); }
 .ask-account-menu a, .ask-account-menu button { display: flex; align-items: center; justify-content: flex-start; width: 100%; }
+.ask-badge { display: inline-block; margin-left: var(--ask-s-8); padding: 0 var(--ask-s-8); font-size: var(--ask-fs-12); border: 1px solid var(--ask-line); border-radius: var(--ask-r-16); }
 .ask-note a { color: inherit; text-decoration: underline; }

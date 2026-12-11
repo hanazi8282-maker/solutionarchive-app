@@ -7,7 +7,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { publishCarousel, fetchInsights24h, IG_CAROUSEL_MAX } from '../lib/instagram/publish.ts'
-import { runQueue, approvalHash, sha256, decide, classifyFailure, replaceEnvLines, refreshTokenCli, jpegProblem, dailyCap } from './instagram-publish.mjs'
+import { runQueue, approvalHash, sha256, decide, classifyFailure, replaceEnvLines, refreshTokenCli, jpegProblem, dailyCap, readSet } from './instagram-publish.mjs'
+import { toThreadsText, threadsLength } from '../lib/threads/publish.ts'
 import { runInsights } from './instagram-insights.mjs'
 
 let pass = 0, fail = 0
@@ -263,6 +264,68 @@ const run = (q, extra = {}) => runQueue({ queueDir: q, env: LIVE, now: NOW, log,
   t('insights: 24시간 뒤 insights.json + jsonl 한 줄', [later.written, fs.existsSync(path.join(base, 'done', 'set-a', 'insights.json')), fs.readFileSync(path.join(base, 'insights-log.jsonl'), 'utf-8').trim().split('\n').length], [['set-a'], true, 1])
   const again = await runInsights({ queueDir: q, env: LIVE, now: new Date(NOW.getTime() + 26 * 3600_000), log, deps: { fetchImpl: g2.f } })
   t('insights: 두 번 읽지 않음', again.written.length, 0)
+}
+
+// ── Threads 미러
+{
+  const long = ['첫 문단이다. 둘째 문장이다.', '가'.repeat(500) + '.', '마지막 문단이다.', '#창업 #스타트업'].join('\n\n')
+  t('변환: 해시태그 줄 제거', toThreadsText('본문이다.\n\n#a #b'), '본문이다.')
+  t('변환: 상한 넘으면 마지막 문단부터 통째로', toThreadsText(long), '첫 문단이다. 둘째 문장이다.')
+  t('변환: 한 문단이면 끝 문장부터, 중간 자르기 없음', toThreadsText('첫 문장이다. ' + '나'.repeat(499) + '.'), '첫 문장이다.')
+  t('글자 수: 이모지는 UTF-8 바이트', threadsLength('a🙂'), 5)
+
+  const TTOKEN = 'FAKE_THREADS_TOKEN_5555555555'
+  const threadsCreds = { accessToken: TTOKEN, userId: 'TH1' }
+  const wrap = (script = {}) => {
+    const ig = fakeFetch(); const th = []; let n = 0
+    const f = async (url, init) => {
+      if (!url.startsWith('https://graph.threads.net')) return ig.f(url, init)
+      const body = init?.body ? Object.fromEntries(init.body) : null
+      const kind = url.includes('/threads_publish') && !url.includes('limit') ? 'publish' : url.includes('/insights') ? 'insights' : body ? (body.media_type === 'CAROUSEL' ? 'carousel' : 'child') : url.includes('fields=status') ? 'status' : 'fetch'
+      th.push({ kind, body })
+      if (script[kind]) return script[kind]
+      if (kind === 'status') return res(200, { status: 'FINISHED' })
+      if (kind === 'insights') return res(200, { data: [{ name: 'views', values: [{ value: 9 }] }] })
+      if (kind === 'fetch') return res(200, { permalink: 'https://www.threads.com/@x/post/Y', timestamp: '2026-12-06T03:07:00+0000' })
+      return res(200, { id: `t${++n}` })
+    }
+    return { f, th, ig }
+  }
+  const on = { ...LIVE, THREADS_MIRROR_ENABLED: 'on' }
+
+  const q = mkQueue('mirror'); mkSet(q, 's', { caption: '본문이다.\n\n#창업 #사업' })
+  const g = wrap(); const st = fakeStorage(); const waits = []
+  const r = await runQueue({ queueDir: q, env: on, now: NOW, log, deps: { pendingDir, fetchImpl: g.f, storage: st, threadsCreds, sleep: async (ms) => { waits.push(ms) } } })
+  const done = path.join(path.dirname(q), 'done', 's')
+  const car = g.th.find((c) => c.kind === 'carousel')?.body
+  t('미러: 인스타 뒤에 Threads, 1분 대기', [r.events.map((e) => e.action), waits.includes(60_000)], [['published', 'mirrored'], true])
+  t('미러: 이미지 2장 같은 순서 · 본문 · 주제 태그', [g.th.filter((c) => c.kind === 'child').map((c) => /\/0\d\.jpg/.exec(c.body.image_url)[0]), car.text, car.topic_tag], [['/01.jpg', '/02.jpg'], '본문이다.', '창업'])
+  t('미러: threads.txt·threads.json·state 기록', [fs.readFileSync(path.join(done, 'threads.txt'), 'utf-8'), JSON.parse(fs.readFileSync(path.join(done, 'threads.json'), 'utf-8')).permalink, JSON.parse(fs.readFileSync(path.join(path.dirname(q), 'state.json'), 'utf-8')).threads[0].status], ['본문이다.\n', 'https://www.threads.com/@x/post/Y', 'published'])
+  t('미러: 임시 이미지 전부 삭제', [st.uploaded.length, st.removed.length], [4, 4])
+  const ins = await runInsights({ queueDir: q, env: on, now: new Date(NOW.getTime() + 26 * 3600_000), log, deps: { fetchImpl: g.f, threadsCreds } })
+  t('미러: 24시간 반응(없는 지표는 null)', [ins.threadsWritten, JSON.parse(fs.readFileSync(path.join(done, 'threads_insights.json'), 'utf-8')).metrics.likes], [['s'], null])
+
+  const q2 = mkQueue('mirroroff'); mkSet(q2, 's')
+  const g2 = wrap()
+  await run(q2, { deps: { fetchImpl: g2.f, storage: fakeStorage(), threadsCreds } })
+  t('플래그 없으면 Threads 호출 0', g2.th.length, 0)
+
+  const q3 = mkQueue('igfail'); mkSet(q3, 's')
+  const g3 = wrap()
+  await runQueue({ queueDir: q3, env: on, now: NOW, log, deps: { pendingDir, sleep: noSleep, threadsCreds, storage: fakeStorage(), fetchImpl: async (u, i) => u.endsWith('/media') ? res(400, { error: { message: 'bad', code: 100 } }) : g3.f(u, i) } })
+  t('인스타 실패면 Threads 호출 0', g3.th.length, 0)
+
+  const q4 = mkQueue('thfail'); mkSet(q4, 's')
+  const g4 = wrap({ publish: res(500, { error: { message: 'boom' } }) }); const pd = path.join(tmp, 'pend-th')
+  const r4 = await runQueue({ queueDir: q4, env: on, now: NOW, log, deps: { pendingDir: pd, sleep: noSleep, threadsCreds, storage: fakeStorage(), fetchImpl: g4.f } })
+  t('Threads 만 실패: 발행 1회(재시도 없음) · 인스타 done 유지 · 상태 unknown', [g4.th.filter((c) => c.kind === 'publish').length, fs.existsSync(path.join(path.dirname(q4), 'done', 's', 'result.json')), JSON.parse(fs.readFileSync(path.join(path.dirname(q4), 'done', 's', 'threads.json'), 'utf-8')).status, r4.code], [1, true, 'unknown', 0])
+  t('Threads 실패 → 대기 로그 사람판단필요 true', /- 사람판단필요: true/.test(fs.readFileSync(path.join(pd, fs.readdirSync(pd)[0]), 'utf-8')), true)
+  const base4 = logs.join('\n') + fs.readFileSync(path.join(path.dirname(q4), 'state.json'), 'utf-8')
+  t('Threads 토큰 노출 없음', base4.includes(TTOKEN), false)
+
+  const q5 = mkQueue('txt'); const d5 = mkSet(q5, 's'); const before = readSet(d5).images.length
+  fs.writeFileSync(path.join(d5, 'threads.txt'), 'x')
+  t('threads.txt 는 해시 대상 아님', [readSet(d5).images.length, decide(readSet(d5), { log: [] }, NOW, LIVE).action], [before, 'publish'])
 }
 
 // ── 비밀값 스캔: 출력 전부 + 임시 폴더의 모든 파일

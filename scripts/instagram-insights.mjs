@@ -12,7 +12,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { fetchInsights24h } from '../lib/instagram/publish.ts'
-import { loadCreds, publishDirs, makeMask, DEFAULT_QUEUE } from './instagram-publish.mjs'
+import { fetchPostInsights } from '../lib/threads/publish.ts'
+import { loadCreds, loadThreadsCreds, publishDirs, makeMask, DEFAULT_QUEUE } from './instagram-publish.mjs'
 
 export async function runInsights({ queueDir, env = process.env, now = new Date(), dryRun = false, log = console.log, deps = {} }) {
   const out = (s) => log(makeMask([env.INSTAGRAM_ACCESS_TOKEN])(s))
@@ -38,7 +39,28 @@ export async function runInsights({ queueDir, env = process.env, now = new Date(
     written.push(name)
     out(`✓ ${name}: ${Object.entries(metrics).map(([k, v]) => `${k}=${v ?? 'null'}`).join(' ')}`)
   }
-  return { code: failed ? 1 : 0, written }
+  // Threads 미러분 — done/<세트>/threads.json 이 published 이고 24시간이 지났으면 threads_insights.json 한 번.
+  const threadsWritten = []
+  let tc = deps.threadsCreds
+  for (const name of fs.readdirSync(dirs.done).sort()) {
+    const dir = path.join(dirs.done, name)
+    const tf = path.join(dir, 'threads.json')
+    if (!fs.existsSync(tf) || fs.existsSync(path.join(dir, 'threads_insights.json'))) continue
+    const th = JSON.parse(fs.readFileSync(tf, 'utf-8'))
+    if (th.status !== 'published' || now.getTime() - Date.parse(th.published_at) < 24 * 3600_000) continue
+    if (dryRun) { out(`[dry-run] ${name}: GET threads /${th.media_id}/insights`); continue }
+    try {
+      tc ??= await loadThreadsCreds(env)
+      const { metrics, error } = await fetchPostInsights(tc, th.media_id, { fetchImpl: deps.fetchImpl })
+      if (error) { failed++; out(`· ${name}: Threads 반응 읽기 실패 — ${makeMask([tc.accessToken])(error)}`); continue }
+      const row = { platform: 'threads', set: name, media_id: th.media_id, permalink: th.permalink ?? null, published_at: th.published_at, fetched_at: now.toISOString(), metrics }
+      fs.writeFileSync(path.join(dir, 'threads_insights.json'), JSON.stringify(row, null, 2) + '\n', 'utf-8')
+      fs.appendFileSync(dirs.insightsLog, JSON.stringify(row) + '\n', 'utf-8')
+      threadsWritten.push(name)
+      out(`✓ ${name} (Threads): ${Object.entries(metrics).map(([k, v]) => `${k}=${v ?? 'null'}`).join(' ')}`)
+    } catch (e) { failed++; out(`· ${name}: Threads 반응 읽기 실패 — ${makeMask([tc?.accessToken])(e.message)}`) }
+  }
+  return { code: failed ? 1 : 0, written, threadsWritten }
 }
 
 const isMain = () => { try { return !!process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url)) } catch { return false } }
@@ -47,5 +69,5 @@ if (isMain()) {
   const envFile = process.env.INSTAGRAM_ENV_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env.local')
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile)
   const r = await runInsights({ queueDir: v.queue || process.env.INSTAGRAM_QUEUE_DIR || DEFAULT_QUEUE, dryRun: v['dry-run'] === true })
-  process.exit(r.code)
+  process.exitCode = r.code
 }

@@ -236,3 +236,11 @@ export async function refreshToken(accessToken: string, opts: Opts = {}) {
   const expiresIn = typeof r.json.expires_in === 'number' ? r.json.expires_in : 60 * 24 * 3600
   return { ok: true as const, accessToken: r.json.access_token, expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString() }
 }
+
+/** 계정의 최근 게시 시각(ISO). 못 읽으면 ok:false — 간격·상한을 확인 못 한 채 게시하지 않는다. */
+export async function getRecentMediaTimes(creds: IgCreds, opts: Opts = {}) {
+  const o = defaults(opts)
+  const r = await call(o.fetchImpl, `${IG_API}/${creds.userId}/media?fields=timestamp&limit=10&access_token=${encodeURIComponent(creds.accessToken)}`)
+  if (!r.ok || !Array.isArray(r.json.data)) return { ok: false as const, reason: `HTTP ${r.status}: ${errOf(r.json).message}` }
+  return { ok: true as const, times: r.json.data.map((m) => new Date(String(asObj(m).timestamp)).toISOString()) }
+}

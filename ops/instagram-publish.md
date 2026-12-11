@@ -114,3 +114,24 @@ node scripts/instagram-insights.mjs                    # 게시 24시간 지난 
 - 실패: 재시도 없음. `ops/state/status-log-pending/` 에 `사람판단필요 true` 파일이 남는다(다음 세션이 Notion 에 올린다). 상태 `unknown` 은 이미 올라갔는지 사람이 확인한다.
 - 문서(posts.md·overview.md, 2026-12-11 확인): 캐러셀 2~20장, 본문 500자, 주제 태그 1개(1~50자, `.` `&` 불가), API 게시 24시간 250건.
   캐러셀 컨테이너의 `topic_tag` 적용은 문서에 명시가 없다 — 첫 게시에서 눈으로 확인한다.
+
+## 클라우드 게시 (v71ey) — 노트북이 꺼져도 게시
+
+- 실행: Vercel Cron 5분마다 `/api/instagram/cron/publish`, 토큰 갱신 주 1회 `/api/instagram/cron/refresh-token`.
+  Vercel 인 이유: 이 앱이 이미 크론을 돌리고 있고 CRON_SECRET·Supabase 키가 거기 있다. GitHub Actions 스케줄은 1~3시간 밀려 ±30분을 못 지킨다.
+- 상태: `public.ig_queue`, 이미지: 비공개 버킷 `ig-staging/queue/<uuid>/`, 게시 직전 서명 URL(10분), 끝나면 삭제.
+- 규칙: PC 러너와 같은 `lib/instagram/rules.ts`. 간격·상한은 계정의 실제 게시물로 센다.
+- 이중 게시 방지: 게시 전에 `queued → processing` 조건부 UPDATE 를 잡은 쪽만 올린다.
+  PC 는 `cloud.json` 이 있는 세트를 건너뛰고, 예약 +10분에도 `queued` 면 같은 잠금을 잡고 예비로 올린다.
+  클라우드 3회 연속 성공 뒤에는 예비를 끄려면 SA-InstagramPublish 작업을 업로드 전용으로 남긴다.
+- 미리보기: `curl -H "Authorization: Bearer $CRON_SECRET" <앱 주소>/api/instagram/cron/publish?dry=1` — 쓰기 없음.
+- 알림: 만료·실패·중단·Threads 실패는 Notion 일일 상태 로그 행 + 메일(Resend).
+
+### 켜는 순서
+1. 남헌: Vercel `solutionarch` → Settings → Environment Variables(Production)에 `INSTAGRAM_ACCESS_TOKEN`, `NOTION_API_TOKEN`, `RESEND_API_KEY`, `ALERT_EMAIL_TO` 입력.
+   (Resend 에 인증 도메인이 없어 `onboarding@resend.dev` 발신 — 받는 주소는 Resend 계정 주인 메일만 된다.)
+2. `INSTAGRAM_USER_ID`, `INSTAGRAM_DAILY_CAP=3`, `THREADS_MIRROR_ENABLED=on`, `INSTAGRAM_CLOUD_PUBLISH_ENABLED=on` 입력 뒤 재배포.
+3. `?dry=1` 확인 → PC `.env.local` 에 `INSTAGRAM_CLOUD_UPLOAD=on` → 승인 세트가 올라간다(예약 시각 전 세트만).
+
+### 끄기
+Vercel 의 `INSTAGRAM_CLOUD_PUBLISH_ENABLED` 삭제 + PC 의 `INSTAGRAM_CLOUD_UPLOAD` 삭제. 이미 올린 세트는 `ig_queue.status='cancelled'` 로 바꾸고 세트 폴더의 `cloud.json` 을 지운다.

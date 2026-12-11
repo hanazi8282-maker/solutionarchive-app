@@ -433,7 +433,7 @@ export async function refreshTokenCli({ env = process.env, envFile, now = new Da
 function isMain() {
   try { return !!process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url)) } catch { return false }
 }
-if (isMain()) {
+async function main() {
   const { values: v } = parseArgs({ options: { 'dry-run': { type: 'boolean' }, once: { type: 'boolean' }, queue: { type: 'string' }, hash: { type: 'string' }, 'refresh-token': { type: 'boolean' }, 'threads-preview': { type: 'string' } } })
   const envFile = process.env.INSTAGRAM_ENV_FILE || path.join(REPO, '.env.local')
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile)
@@ -466,3 +466,5 @@ if (isMain()) {
     }
   }
 }
+// 최상위에서 await 하면 안 된다: instagram-insights.mjs 가 이 파일을 다시 import 해 순환 대기가 되고 성과 수집이 한 번도 안 돈다.
+if (isMain()) main().catch((e) => { console.error(e.message); process.exitCode = 1 })

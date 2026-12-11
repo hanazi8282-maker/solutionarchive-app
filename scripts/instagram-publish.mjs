@@ -25,7 +25,8 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { publishCarousel, getPublishingLimit, refreshToken, validateCarousel, childParams, carouselParams, publishParams, IG_API } from '../lib/instagram/publish.ts'
+import { publishCarousel, getPublishingLimit, refreshToken, validateCarousel, getRecentMediaTimes, childParams, carouselParams, publishParams, IG_API } from '../lib/instagram/publish.ts'
+import { sha256, approvalHash, dailyCap, jpegProblem, decide, SPACING_MS, WINDOW_MS, HARD_DAILY_CAP } from '../lib/instagram/rules.ts'
 import { publishCarouselPost, toThreadsText, threadsLength } from '../lib/threads/publish.ts'
 import { renderPending, nextTitle, kstDate } from './notion-status-log.mjs'
 
@@ -34,10 +35,8 @@ const REPO = path.resolve(HERE, '..')
 export const DEFAULT_QUEUE = 'C:/Users/DCU/Desktop/인스타납품-1024/_publish/queue'
 export const PENDING_DIR = path.join(REPO, 'ops', 'state', 'status-log-pending')
 const H = 3600_000
-export const SPACING_MS = 4 * H
-export const WINDOW_MS = 30 * 60_000
-export const HARD_DAILY_CAP = 3 // §10.1 조건 3: 첫 주 1건(기본값). 남헌이 env 로 올려도 3 을 넘지 않는다.
-const IGNORED = new Set(['post.json', 'threads.txt', 'thumbs.db', 'desktop.ini'])
+export { sha256, approvalHash, dailyCap, jpegProblem, decide, SPACING_MS, WINDOW_MS, HARD_DAILY_CAP }
+const IGNORED = new Set(['post.json', 'cloud.json', 'threads.txt', 'thumbs.db', 'desktop.ini'])
 export const THREADS_TOPIC = '창업'
 export const THREADS_DELAY_MS = 60_000
 
@@ -63,19 +62,6 @@ export function writeThreadsText(dir, caption) {
   return text
 }
 
-export const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex')
-/** 승인 해시 = sha256(caption 원문 + 각 이미지 파일 sha256 hex 를 이름순으로 이어 붙인 것). 구분자 없음. */
-export const approvalHash = (caption, imageShas) => sha256(String(caption ?? '') + imageShas.join(''))
-export const dailyCap = (env) => Math.max(1, Math.min(HARD_DAILY_CAP, Number(env.INSTAGRAM_DAILY_CAP) || 1))
-
-/** JPEG 판정: FF D8 FF 로 시작 · MPO(APP2 'MPF\0') 아님. ponytail: MPF 표지는 앞 64KB 만 본다 — APP 세그먼트는 앞에 있다. */
-export function jpegProblem(name, buf) {
-  if (!/\.jpe?g$/i.test(name)) return `${name}: JPEG 아님(확장자) — PNG·HEIC·MPO·JPS 는 받지 않는다`
-  if (!(buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)) return `${name}: JPEG 아님(매직 바이트 FF D8 FF 없음)`
-  if (buf.subarray(0, 65536).includes(Buffer.from('MPF\0', 'latin1'))) return `${name}: MPO(멀티 픽처) JPEG — Instagram 이 받지 않는다`
-  return null
-}
-
 /** 세트 폴더 읽기 — 이미지는 이름순. 결정은 하지 않는다. */
 export function readSet(dir) {
   const name = path.basename(dir)
@@ -85,29 +71,6 @@ export function readSet(dir) {
   try { post = JSON.parse(fs.readFileSync(path.join(dir, 'post.json'), 'utf-8').replace(/^\uFEFF/, '')) }
   catch (e) { postError = fs.existsSync(path.join(dir, 'post.json')) ? `post.json 파싱 실패: ${e.message}` : 'post.json 없음' }
   return { name, dir, post, postError, images }
-}
-
-/** 세트 하나의 판정: skip(큐에 남김) / expire·reject(failed 로) / publish. */
-export function decide(set, state, now, env) {
-  const p = set.post
-  if (!p) return { action: 'skip', reason: set.postError }
-  if (p.approved !== true) return { action: 'skip', reason: '승인 안 됨(approved !== true)' }
-  if (!p.approved_at || Number.isNaN(Date.parse(p.approved_at))) return { action: 'skip', reason: '승인 시각(approved_at) 없음' }
-  const want = approvalHash(p.caption, set.images.map((i) => i.sha))
-  if (p.approved_hash !== want) return { action: 'skip', reason: '승인 무효 — 승인 뒤 캡션·이미지가 바뀌었거나 approved_hash 없음. 다시 승인 필요' }
-  if (!/(Z|[+-]\d\d:\d\d)$/.test(String(p.scheduled_at ?? '')) || Number.isNaN(Date.parse(p.scheduled_at))) return { action: 'reject', reason: `scheduled_at 형식 오류(오프셋 있는 ISO 필요): ${p.scheduled_at}` }
-  const due = Date.parse(p.scheduled_at)
-  if (now.getTime() < due) return { action: 'skip', reason: `예약 전(${p.scheduled_at})` }
-  if (now.getTime() > due + WINDOW_MS) return { action: 'expire', reason: `expired — 예약 ${p.scheduled_at} 에서 30분 넘게 지남, 게시하지 않음` }
-  const bad = set.images.map((i) => jpegProblem(i.name, i.buf)).filter(Boolean)
-  if (bad.length) return { action: 'reject', reason: bad.join(' / ') }
-  const v = validateCarousel({ imageUrls: set.images.map(() => 'https://placeholder'), caption: String(p.caption ?? '') })
-  if (v) return { action: 'reject', reason: v }
-  const last = Date.parse(state.last_published_at ?? '')
-  if (!Number.isNaN(last) && now.getTime() - last < SPACING_MS) return { action: 'skip', reason: `직전 게시(${state.last_published_at}) 뒤 4시간 미달` }
-  const recent = (state.log ?? []).filter((l) => now.getTime() - Date.parse(l.published_at) < 24 * H).length
-  if (recent >= dailyCap(env)) return { action: 'skip', reason: `최근 24시간 ${recent}건 — 일일 상한 ${dailyCap(env)}건` }
-  return { action: 'publish', reason: 'ok' }
 }
 
 /** 실패 분류 → 사람판단필요. 계정 경고·인증·확인 불가·API 오류 급증만 true(§10.1 조건 4). 콘텐츠 오류는 false. */
@@ -205,10 +168,19 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
   state.log ??= []; state.failures ??= []
   const ioOpts = { fetchImpl: deps.fetchImpl, sleep: deps.sleep, pollMs: deps.pollMs, maxPolls: deps.maxPolls }
 
+  // PC 가 예비로 처리한 세트의 클라우드 행을 닫는다. 실패해도 행은 processing 으로 남아 클라우드가 다시 집지 않는다.
+  const settled = []
+  const settleCloud = (dir, patch) => {
+    const f = path.join(dir, 'cloud.json')
+    if (!cloud || !fs.existsSync(f)) return
+    // threads_status 를 채워 클라우드가 미러하지 않게 한다 — Threads 는 PC 러너가 올린다.
+    settled.push(cloud.settle(JSON.parse(fs.readFileSync(f, 'utf-8')).id, { ...patch, threads_status: 'attempting' }).catch((e) => out(`경고: 클라우드 행 갱신 실패 — ${mask(e.message)}`)))
+  }
   const fail = (set, srcDir, r) => {
     const recentApi = state.failures.filter((f) => f.kind === 'api' && now.getTime() - Date.parse(f.at) < 24 * H).length
     const c = r.stage === 'expire' ? { kind: 'expired', needsHuman: false } : classifyFailure(r, recentApi)
     const reason = mask(r.reason)
+    settleCloud(srcDir, { status: r.stage === 'expire' ? 'expired' : 'failed', reason })
     state.failures.push({ set: set.name, kind: c.kind, at: now.toISOString() })
     writeJson(dirs.state, state)
     const dst = moveInto(srcDir, dirs.failed)
@@ -271,10 +243,62 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
     } catch (e) { out(`상태 로그 파일 실패: ${e.message}`) }
   }
 
+  // 클라우드에 올린 세트(cloud.json 있음)는 PC 가 게시하지 않는다. 예외 = 예비: 예약 +10분이 지나도 클라우드가 안 집었으면
+  // 같은 DB 잠금(queued→processing)을 먼저 잡은 경우에만 PC 가 올린다. 둘이 동시에 올리는 길은 없다.
+  const cloudOn = env.INSTAGRAM_CLOUD_UPLOAD === 'on'
+  let cloud = deps.cloud
+  const cloudApi = async () => (cloud ??= await makeCloud(env))
+
   const names = fs.readdirSync(queueDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
   for (const name of names) {
     const set = readSet(path.join(queueDir, name))
-    const d = decide(set, state, now, env)
+    const markFile = path.join(set.dir, 'cloud.json')
+    const mark = fs.existsSync(markFile) ? JSON.parse(fs.readFileSync(markFile, 'utf-8')) : null
+    let d = decide(set, state, now, env)
+    // 클라우드와 같이 쓰는 동안에는 로컬 state 만으로 간격·상한을 알 수 없다 — 계정의 실제 게시물을 합친다. 못 읽으면 게시 안 함.
+    if (live && (cloudOn || mark) && d.action === 'publish') {
+      const recent = creds ? await getRecentMediaTimes(creds, ioOpts) : { ok: false, reason: '자격증명 없음' }
+      if (!recent.ok) d = { action: 'skip', reason: `계정의 최근 게시물 확인 불가 — ${mask(recent.reason)}` }
+      else {
+        const last = [state.last_published_at, ...recent.times].filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null
+        d = decide(set, { last_published_at: last, log: recent.times.map((t) => ({ published_at: t })) }, now, env)
+      }
+    }
+    if (mark) {
+      const due = Date.parse(set.post?.scheduled_at ?? '')
+      if (!live || !(now.getTime() >= due + PC_BACKUP_AFTER_MS)) { events.push({ set: name, action: 'skip', reason: 'cloud' }); out(`· ${name}: 클라우드 담당`); continue }
+      try {
+        const api = await cloudApi()
+        const row = await api.find(mark.id, set.post?.approved_hash)
+        // 행이 확실히 없으면(업로드가 중간에 끊김) 표시를 지운다 — 다음 실행부터 PC 가 보통처럼 판정한다.
+        if (!row) { fs.rmSync(markFile); out(`· ${name}: 클라우드 행 없음 — cloud.json 지움`); continue }
+        mark.id = row.id
+        if (['done', 'failed', 'expired', 'cancelled'].includes(row.status)) {
+          moveInto(set.dir, row.status === 'done' ? dirs.done : dirs.failed); out(`· ${name}: 클라우드에서 ${row.status} — 큐에서 치움`); continue
+        }
+        if (row.status !== 'queued') { out(`· ${name}: 클라우드 처리 중`); continue }
+        if (d.action !== 'publish') { out(`· ${name}: PC 예비 대상 아님 — ${d.reason}`); continue }
+        if (!(await api.claim(mark.id))) { out(`· ${name}: 클라우드가 먼저 가져감`); continue }
+        out(`! ${name}: 클라우드가 10분째 안 집음 — PC 예비 게시`)
+      } catch (e) { out(`· ${name}: 클라우드 상태 확인 불가 — 게시하지 않는다: ${mask(e.message)}`); continue }
+    } else if (cloudOn && live && set.post?.approved === true && d.action === 'skip' && String(d.reason).startsWith('예약 전')) {
+      // 표시를 먼저 쓴다 — 삽입은 됐는데 응답을 못 받아도 PC 가 잠금 없이 올리는 길이 없다.
+      const id = crypto.randomUUID()
+      try {
+        const api = await cloudApi()
+        writeJson(markFile, { id, uploaded_at: now.toISOString() })
+        try {
+          await api.upload(set, id)
+          events.push({ set: name, action: 'uploaded' }); out(`↑ ${name}: 클라우드 큐에 올림`)
+        } catch (e) {
+          out(`✗ ${name}: 클라우드 업로드 실패: ${mask(e.message)}`)
+          const row = await api.find(id, set.post.approved_hash)
+          if (!row) fs.rmSync(markFile) // 행이 없다고 확인됨 — PC 가 게시한다
+          else writeJson(markFile, { id: row.id, uploaded_at: now.toISOString() })
+        }
+      } catch (e) { out(`✗ ${name}: 클라우드 상태 확인 불가: ${mask(e.message)}`) }
+      continue
+    }
     if (d.action === 'skip') { events.push({ set: name, action: 'skip', reason: d.reason }); out(`· ${name}: 건너뜀 — ${d.reason}`); continue }
     if (!live) {
       events.push({ set: name, action: `dry-${d.action}`, reason: d.reason })
@@ -325,6 +349,7 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
     state.last_published_at = r.timestamp ? new Date(r.timestamp).toISOString() : at
     state.log.push({ set: name, media_id: r.id, published_at: state.last_published_at })
     writeJson(dirs.state, state)
+    settleCloud(work, { status: 'done', media_id: r.id, permalink: r.permalink, published_at: state.last_published_at })
     const dst = moveInto(work, dirs.done)
     writeJson(path.join(dst, 'result.json'), {
       set: name, media_id: r.id, permalink: r.permalink, published_at: state.last_published_at, creation_id: r.creationId, child_ids: r.childIds,
@@ -335,7 +360,41 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
     if (mirrorOn) await mirror(set, dst).catch((e) => out(`✗ ${name}: Threads 기록 실패 — ${e.message}`))
     if (once) break
   }
+  await Promise.all(settled)
   return { code: 0, events }
+}
+
+export const PC_BACKUP_AFTER_MS = 10 * 60_000
+
+/** 클라우드 큐 접근(업로드·잠금·마감). */
+async function makeCloud(env) {
+  const { serviceClient, supabaseStore, BUCKET } = await import('../lib/instagram/cloud-store.ts')
+  const db = serviceClient(env)
+  const store = supabaseStore(db)
+  const check = (r) => { if (r.error) throw new Error(r.error.message); return r.data }
+  return {
+    /** id 로, 없으면 같은 승인 해시의 살아 있는 행으로 찾는다. null = 확실히 없음, 오류는 throw. */
+    async find(id, hash) {
+      const byId = check(await db.from('ig_queue').select('id, status').eq('id', id).maybeSingle())
+      if (byId) return byId
+      return check(await db.from('ig_queue').select('id, status').eq('approved_hash', hash ?? '').in('status', ['queued', 'processing', 'done']).maybeSingle())
+    },
+    claim: (id) => store.claim(id, { status: 'queued' }, { status: 'processing', runner: 'pc', updated_at: new Date().toISOString() }),
+    settle: (id, patch) => store.update(id, { ...patch, updated_at: new Date().toISOString() }),
+    async upload(set, id) {
+      const prefix = `queue/${crypto.randomUUID()}`
+      const images = []
+      for (let i = 0; i < set.images.length; i++) {
+        const p = `${prefix}/${String(i + 1).padStart(2, '0')}.jpg`
+        check(await db.storage.from(BUCKET).upload(p, set.images[i].buf, { contentType: 'image/jpeg', upsert: false }))
+        images.push({ name: set.images[i].name, path: p })
+      }
+      const p = set.post
+      const r = await db.from('ig_queue').insert({ id, set_name: set.name, caption: p.caption, images, approved_at: p.approved_at, approved_hash: p.approved_hash, scheduled_at: p.scheduled_at, is_ai_generated: p.is_ai_generated === true }).select('id').single()
+      if (r.error) throw new Error(r.error.message) // 이미지는 지우지 않는다 — 행이 들어갔을 수 있다
+      return r.data.id
+    },
+  }
 }
 
 async function makeStorage(env) {

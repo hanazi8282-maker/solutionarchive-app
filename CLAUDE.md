@@ -414,6 +414,9 @@ DB 에 넣었으면 그 순간 로그인한 전원이 열람할 수 있었다. �
   (해시태그 줄 제외·500자·주제 태그 #창업 1개)으로 솔루션아카이브 Threads 계정에 올린다. 승인은 인스타 `approved_hash` 를 그대로 따른다.
   기본 OFF(`THREADS_MIRROR_ENABLED=on` 일 때만), 하루 상한·간격은 인스타를 그대로 따르고, 실패는 재시도 없이 `사람판단필요 true`.
   토큰은 `api_tokens` 의 threads 행을 읽기만 한다. 위의 "무인 루프는 SNS 발행 API 를 부르지 않는다"의 예외는 이 예약기 하나다.
+  **클라우드 실행**(남헌 2026-12-11 v71ey) — 같은 예약기의 두 번째 실행 위치로 Vercel Cron(`/api/instagram/cron/*`, `lib/instagram/cloud.ts`)을 둔다.
+  판정 규칙은 `lib/instagram/rules.ts` 한 벌, 상태는 `ig_queue`, 같은 세트는 `queued→processing` 잠금을 잡은 한쪽만 올린다. 기본 OFF(`INSTAGRAM_CLOUD_PUBLISH_ENABLED=on`).
+  토큰은 Vercel 환경변수(남헌이 직접 입력)와 `api_tokens` 의 instagram 행에만 둔다 — 조건 6·7 의 "파일 한 개"는 `lib/instagram/cloud-store.ts` 와 PC 예약기 둘로 읽는다.
 
 **금지 (사람만 한다)**
 

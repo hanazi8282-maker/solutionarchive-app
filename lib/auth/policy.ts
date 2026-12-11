@@ -40,6 +40,7 @@ const PUBLIC_PREFIXES = [
   '/onboarding', //       익명 온보딩 퀴즈(localStorage session_id, AppNav 도 숨김)
   '/api/onboarding', //   그 퀴즈의 API·공유 이미지
   '/api/threads', //      Vercel Cron·수동 트리거 — 전부 requireCronAuth(Bearer CRON_SECRET)
+  '/api/instagram/cron', // Vercel Cron — 승인 예약 발행(v71ey)·토큰 갱신. 둘 다 requireCronAuth
   '/api/insight', //      capture=requireCronAuth, kakao-webhook=카카오 서버가 부름(KAKAO_ALLOWED_USER_IDS)
   // 승인된 칼럼 공개 읽기 + 그 OG 이미지. **읽기 전용**이고 approved 행만 나온다.
   // 검수 화면 `/columns` 는 under() 가 `${p}/` 로 이어 붙여 비교하므로 여기에 걸리지 않는다

@@ -25,7 +25,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { publishCarousel, getPublishingLimit, refreshToken, validateCarousel, childParams, carouselParams, publishParams, IG_API } from '../lib/instagram/publish.ts'
+import { publishCarousel, getPublishingLimit, refreshToken, validateCarousel, getRecentMediaTimes, childParams, carouselParams, publishParams, IG_API } from '../lib/instagram/publish.ts'
 import { sha256, approvalHash, dailyCap, jpegProblem, decide, SPACING_MS, WINDOW_MS, HARD_DAILY_CAP } from '../lib/instagram/rules.ts'
 import { publishCarouselPost, toThreadsText, threadsLength } from '../lib/threads/publish.ts'
 import { renderPending, nextTitle, kstDate } from './notion-status-log.mjs'
@@ -254,14 +254,25 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
     const set = readSet(path.join(queueDir, name))
     const markFile = path.join(set.dir, 'cloud.json')
     const mark = fs.existsSync(markFile) ? JSON.parse(fs.readFileSync(markFile, 'utf-8')) : null
-    const d = decide(set, state, now, env)
+    let d = decide(set, state, now, env)
+    // 클라우드와 같이 쓰는 동안에는 로컬 state 만으로 간격·상한을 알 수 없다 — 계정의 실제 게시물을 합친다. 못 읽으면 게시 안 함.
+    if (live && (cloudOn || mark) && d.action === 'publish') {
+      const recent = creds ? await getRecentMediaTimes(creds, ioOpts) : { ok: false, reason: '자격증명 없음' }
+      if (!recent.ok) d = { action: 'skip', reason: `계정의 최근 게시물 확인 불가 — ${mask(recent.reason)}` }
+      else {
+        const last = [state.last_published_at, ...recent.times].filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null
+        d = decide(set, { last_published_at: last, log: recent.times.map((t) => ({ published_at: t })) }, now, env)
+      }
+    }
     if (mark) {
       const due = Date.parse(set.post?.scheduled_at ?? '')
       if (!live || !(now.getTime() >= due + PC_BACKUP_AFTER_MS)) { events.push({ set: name, action: 'skip', reason: 'cloud' }); out(`· ${name}: 클라우드 담당`); continue }
       try {
         const api = await cloudApi()
-        const row = await api.get(mark.id)
-        if (!row) { out(`· ${name}: 클라우드 행 없음 — 게시하지 않는다(cloud.json 확인)`); continue }
+        const row = await api.find(mark.id, set.post?.approved_hash)
+        // 행이 확실히 없으면(업로드가 중간에 끊김) 표시를 지운다 — 다음 실행부터 PC 가 보통처럼 판정한다.
+        if (!row) { fs.rmSync(markFile); out(`· ${name}: 클라우드 행 없음 — cloud.json 지움`); continue }
+        mark.id = row.id
         if (['done', 'failed', 'expired', 'cancelled'].includes(row.status)) {
           moveInto(set.dir, row.status === 'done' ? dirs.done : dirs.failed); out(`· ${name}: 클라우드에서 ${row.status} — 큐에서 치움`); continue
         }
@@ -271,11 +282,21 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
         out(`! ${name}: 클라우드가 10분째 안 집음 — PC 예비 게시`)
       } catch (e) { out(`· ${name}: 클라우드 상태 확인 불가 — 게시하지 않는다: ${mask(e.message)}`); continue }
     } else if (cloudOn && live && set.post?.approved === true && d.action === 'skip' && String(d.reason).startsWith('예약 전')) {
+      // 표시를 먼저 쓴다 — 삽입은 됐는데 응답을 못 받아도 PC 가 잠금 없이 올리는 길이 없다.
+      const id = crypto.randomUUID()
       try {
-        const id = await (await cloudApi()).upload(set)
+        const api = await cloudApi()
         writeJson(markFile, { id, uploaded_at: now.toISOString() })
-        events.push({ set: name, action: 'uploaded' }); out(`↑ ${name}: 클라우드 큐에 올림`)
-      } catch (e) { out(`✗ ${name}: 클라우드 업로드 실패 — PC 가 게시한다: ${mask(e.message)}`) }
+        try {
+          await api.upload(set, id)
+          events.push({ set: name, action: 'uploaded' }); out(`↑ ${name}: 클라우드 큐에 올림`)
+        } catch (e) {
+          out(`✗ ${name}: 클라우드 업로드 실패: ${mask(e.message)}`)
+          const row = await api.find(id, set.post.approved_hash)
+          if (!row) fs.rmSync(markFile) // 행이 없다고 확인됨 — PC 가 게시한다
+          else writeJson(markFile, { id: row.id, uploaded_at: now.toISOString() })
+        }
+      } catch (e) { out(`✗ ${name}: 클라우드 상태 확인 불가: ${mask(e.message)}`) }
       continue
     }
     if (d.action === 'skip') { events.push({ set: name, action: 'skip', reason: d.reason }); out(`· ${name}: 건너뜀 — ${d.reason}`); continue }
@@ -352,10 +373,15 @@ async function makeCloud(env) {
   const store = supabaseStore(db)
   const check = (r) => { if (r.error) throw new Error(r.error.message); return r.data }
   return {
-    get: async (id) => check(await db.from('ig_queue').select('status').eq('id', id).maybeSingle()),
+    /** id 로, 없으면 같은 승인 해시의 살아 있는 행으로 찾는다. null = 확실히 없음, 오류는 throw. */
+    async find(id, hash) {
+      const byId = check(await db.from('ig_queue').select('id, status').eq('id', id).maybeSingle())
+      if (byId) return byId
+      return check(await db.from('ig_queue').select('id, status').eq('approved_hash', hash ?? '').in('status', ['queued', 'processing', 'done']).maybeSingle())
+    },
     claim: (id) => store.claim(id, { status: 'queued' }, { status: 'processing', runner: 'pc', updated_at: new Date().toISOString() }),
     settle: (id, patch) => store.update(id, { ...patch, updated_at: new Date().toISOString() }),
-    async upload(set) {
+    async upload(set, id) {
       const prefix = `queue/${crypto.randomUUID()}`
       const images = []
       for (let i = 0; i < set.images.length; i++) {
@@ -364,8 +390,8 @@ async function makeCloud(env) {
         images.push({ name: set.images[i].name, path: p })
       }
       const p = set.post
-      const r = await db.from('ig_queue').insert({ set_name: set.name, caption: p.caption, images, approved_at: p.approved_at, approved_hash: p.approved_hash, scheduled_at: p.scheduled_at, is_ai_generated: p.is_ai_generated === true }).select('id').single()
-      if (r.error) { await store.remove(images.map((i) => i.path)).catch(() => {}); throw new Error(r.error.message) }
+      const r = await db.from('ig_queue').insert({ id, set_name: set.name, caption: p.caption, images, approved_at: p.approved_at, approved_hash: p.approved_hash, scheduled_at: p.scheduled_at, is_ai_generated: p.is_ai_generated === true }).select('id').single()
+      if (r.error) throw new Error(r.error.message) // 이미지는 지우지 않는다 — 행이 들어갔을 수 있다
       return r.data.id
     },
   }

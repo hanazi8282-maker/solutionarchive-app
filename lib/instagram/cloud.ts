@@ -104,7 +104,9 @@ export async function runCloud(d: Deps) {
     if (!d.igCreds) { say('INSTAGRAM 토큰·사용자 ID 없음 — 게시하지 않는다'); break }
 
     const images: Image[] = []
-    for (const i of r.images) { const buf = await d.store.download(i.path); images.push({ name: i.name, buf, sha: sha256(buf) }) }
+    try {
+      for (const i of r.images) { const buf = await d.store.download(i.path); images.push({ name: i.name, buf, sha: sha256(buf) }) }
+    } catch (e) { await close('failed', `이미지를 읽지 못했다: ${(e as Error).message}`, 'queued', true); continue }
     // 간격·상한은 계정의 실제 게시물로 센다 — PC 예비 러너·손 게시까지 포함된다.
     const recent = await getRecentMediaTimes(d.igCreds, io)
     if (!recent.ok) { say(`최근 게시물 확인 불가 — 이번 실행은 게시하지 않는다: ${recent.reason}`); break }

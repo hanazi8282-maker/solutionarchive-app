@@ -111,7 +111,7 @@ function pcQueue(mark = true) {
   return { q, d }
 }
 const pcEnv = { INSTAGRAM_PUBLISH_ENABLED: 'on', INSTAGRAM_CLOUD_UPLOAD: 'on', INSTAGRAM_ACCESS_TOKEN: 'T', INSTAGRAM_USER_ID: 'U', INSTAGRAM_TOKEN_EXPIRES_AT: '2027-02-09T00:00:00Z' }
-const cloudFake = (status, claimed = true) => { const log = []; return { log, get: async () => ({ status }), claim: async () => { log.push('claim'); return claimed }, settle: async (id, p) => { log.push(p.status) }, upload: async () => { log.push('upload'); return 'r9' } } }
+const cloudFake = (status, claimed = true) => { const log = []; return { log, find: async () => (status ? { id: 'r1', status } : null), claim: async () => { log.push('claim'); return claimed }, settle: async (id, p) => { log.push(p.status) }, upload: async () => { log.push('upload'); return 'r9' } } }
 const pc = async (q, cloud, now, api = fakeApi()) => {
   await runQueue({ queueDir: q, env: pcEnv, now, log: () => {}, deps: { cloud, fetchImpl: api.f, sleep: noSleep, pendingDir: path.join(tmp, 'pending'), storage: { upload: async () => ({ error: null }), createSignedUrl: async (p) => ({ data: { signedUrl: `https://signed.example/${p}` }, error: null }), remove: async () => ({ error: null }) } } })
   return api
@@ -133,6 +133,24 @@ await ok('PC: 10분째 안 집으면 잠그고 예비 게시, 행을 done 으로
 await ok('PC: 예약 전 승인 세트는 업로드하고 표시한다', async () => {
   const { q, d } = pcQueue(false); const c = cloudFake('queued'); await pc(q, c, new Date('2026-12-12T01:00:00Z'))
   assert.deepEqual(c.log, ['upload']); assert.ok(fs.existsSync(path.join(d, 'cloud.json')))
+})
+await ok('PC: 계정에 4시간 안 게시물이 있으면 예비 게시하지 않고 잠그지도 않는다', async () => {
+  const { q } = pcQueue(); const c = cloudFake('queued'); const a = await pc(q, c, new Date('2026-12-12T03:12:00Z'), fakeApi({ recent: ['2026-12-12T01:00:00Z'] }))
+  assert.equal(a.published(), 0); assert.deepEqual(c.log, [])
+})
+await ok('PC: 업로드 실패 — 행이 없으면 표시 제거, 있으면 유지', async () => {
+  for (const [status, kept] of [[null, false], ['queued', true]]) {
+    const { q, d } = pcQueue(false); const c = cloudFake(status); c.upload = async () => { throw new Error('timeout') }
+    const a = await pc(q, c, new Date('2026-12-12T01:00:00Z'))
+    assert.equal(a.published(), 0); assert.equal(fs.existsSync(path.join(d, 'cloud.json')), kept)
+  }
+})
+await ok('이미지를 못 읽는 행은 실패 처리하고 다음 행을 막지 않는다', async () => {
+  const r = [row(), row({ id: 'r2', set_name: 's2', images: [{ name: '01.jpg', path: 'p/01.jpg' }, { name: '02.jpg', path: 'p/02.jpg' }] })]
+  const store = memStore(r); const dl = store.download
+  store.download = async (p) => { if (p.startsWith('q/')) throw new Error('not found'); return dl(p) }
+  const g = await go(r, { store })
+  assert.equal(r[0].status, 'failed'); assert.equal(r[1].status, 'done'); assert.equal(g.api.published(), 1)
 })
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`통과 ${n}건`)

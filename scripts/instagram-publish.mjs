@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 // Instagram 승인된 예약 발행기 — PC 폴더 큐(세트 폴더 = JPEG 여러 장 + post.json)를 읽어 캐러셀로 게시한다.
-// CLAUDE.md §10.1 "승인된 예약 발행"(남헌 2026-10-15)의 단일 예약기다. 토큰을 읽는 파일은 이것 하나뿐이다
+// CLAUDE.md §10.1 "승인된 예약 발행"(남헌 2026-10-15)의 단일 예약기다. 인스타·Threads 토큰을 읽는 파일은 이것 하나뿐이다
 // (scripts/instagram-insights.mjs 는 이 파일의 loadCreds 를 빌려 쓴다). 문서: ops/instagram-publish.md
 //
 //   node scripts/instagram-publish.mjs --dry-run            # 네트워크·파일 이동 없이 보낼 요청만 출력(토큰·URL 가림)
 //   node scripts/instagram-publish.mjs --once               # 킬스위치 on 일 때만 실제 게시, 한 세트 처리 후 종료
 //   node scripts/instagram-publish.mjs --hash <세트폴더>     # 승인 해시 계산(사람이 post.json 에 approved_hash 로 넣는다)
 //   node scripts/instagram-publish.mjs --refresh-token      # 장기 토큰 갱신, .env.local 의 값만 바꾼다(출력은 남은 일수뿐)
+//   node scripts/instagram-publish.mjs --threads-preview <세트폴더>   # Threads 변환본을 threads.txt 로 쓴다(네트워크 0)
+//
+// Threads 미러(남헌 2026-12-11 v71ex): THREADS_MIRROR_ENABLED=on 일 때만, 인스타 게시에 성공한 세트를 1분 뒤 같은 이미지·
+// 변환한 캡션으로 Threads 에도 올린다. 승인은 인스타 approved_hash 를 그대로 따른다. 실패해도 재시도 없음.
+// 토큰은 api_tokens 의 threads 행(갱신은 Vercel 크론이 한다 — 여기서는 읽기만).
 //   옵션: --queue <경로>  (또는 env INSTAGRAM_QUEUE_DIR)
 //
 // 킬스위치: env INSTAGRAM_PUBLISH_ENABLED 가 정확히 'on' 이 아니면 항상 dry-run 이다(기본 OFF).
@@ -21,6 +26,7 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { publishCarousel, getPublishingLimit, refreshToken, validateCarousel, childParams, carouselParams, publishParams, IG_API } from '../lib/instagram/publish.ts'
+import { publishCarouselPost, toThreadsText, threadsLength } from '../lib/threads/publish.ts'
 import { renderPending, nextTitle, kstDate } from './notion-status-log.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -31,7 +37,31 @@ const H = 3600_000
 export const SPACING_MS = 4 * H
 export const WINDOW_MS = 30 * 60_000
 export const HARD_DAILY_CAP = 3 // §10.1 조건 3: 첫 주 1건(기본값). 남헌이 env 로 올려도 3 을 넘지 않는다.
-const IGNORED = new Set(['post.json', 'thumbs.db', 'desktop.ini'])
+const IGNORED = new Set(['post.json', 'threads.txt', 'thumbs.db', 'desktop.ini'])
+export const THREADS_TOPIC = '창업'
+export const THREADS_DELAY_MS = 60_000
+
+/** Threads 자격증명 — api_tokens 행을 읽고, /me 로 계정이 맞는지 확인한다. 아니면 throw. */
+export async function loadThreadsCreds(env, { fetchImpl = fetch } = {}) {
+  const { createClient } = await import('@supabase/supabase-js')
+  const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+  const { data, error } = await db.from('api_tokens').select('access_token, expires_at, user_id').eq('provider', 'threads').maybeSingle()
+  if (error) throw new Error(`Threads 토큰 확인 불가: ${error.message}`)
+  if (!data?.access_token || !data.user_id) throw new Error('api_tokens 에 threads 토큰 없음 — 재인증 필요')
+  if (!(Date.parse(data.expires_at) > Date.now())) throw new Error(`Threads 토큰 만료(${data.expires_at})`)
+  const res = await fetchImpl(`https://graph.threads.net/v1.0/me?fields=username&access_token=${encodeURIComponent(data.access_token)}`)
+  const me = await res.json().catch(() => ({}))
+  const want = env.THREADS_MIRROR_USERNAME || 'solution_arch_'
+  if (me.username !== want) throw new Error(`Threads 계정 불일치 또는 확인 불가(HTTP ${res.status}, @${me.username ?? '?'} ≠ @${want})`)
+  return { accessToken: data.access_token, userId: data.user_id }
+}
+
+/** 세트 캡션 → Threads 본문을 만들고 dir/threads.txt 로 남긴다. */
+export function writeThreadsText(dir, caption) {
+  const text = toThreadsText(caption)
+  fs.writeFileSync(path.join(dir, 'threads.txt'), text + '\n', 'utf-8')
+  return text
+}
 
 export const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex')
 /** 승인 해시 = sha256(caption 원문 + 각 이미지 파일 sha256 hex 를 이름순으로 이어 붙인 것). 구분자 없음. */
@@ -122,16 +152,16 @@ function moveInto(src, parent) {
   return dst
 }
 
-function writePendingLog(dir, now, { setName, kind, needsHuman, reason }) {
+function writePendingLog(dir, now, { setName, kind, needsHuman, reason, done, next, note }) {
   fs.mkdirSync(dir, { recursive: true })
   const base = `${kstDate(now)}-기타`
   const title = nextTitle(base, fs.readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)))
   const entry = {
     date: kstDate(now), track: '기타', needsHuman,
-    done: `인스타 예약 발행기: 세트 "${setName}" 게시 안 됨(${kind}). 재시도하지 않았다.`,
+    done: done ?? `인스타 예약 발행기: 세트 "${setName}" 게시 안 됨(${kind}). 재시도하지 않았다.`,
     blocked: reason,
-    next: needsHuman ? '계정·토큰·API 상태를 사람이 확인. 필요하면 INSTAGRAM_PUBLISH_ENABLED 를 off 로(킬스위치).' : '세트 내용을 고쳐 다시 승인하고 큐에 넣는다.',
-    note: `scripts/instagram-publish.mjs · failed/${setName}/reason.txt · 분류 ${kind}`,
+    next: next ?? (needsHuman ? '계정·토큰·API 상태를 사람이 확인. 필요하면 INSTAGRAM_PUBLISH_ENABLED 를 off 로(킬스위치).' : '세트 내용을 고쳐 다시 승인하고 큐에 넣는다.'),
+    note: note ?? `scripts/instagram-publish.mjs · failed/${setName}/reason.txt · 분류 ${kind}`,
   }
   const f = path.join(dir, `${title}.md`)
   fs.writeFileSync(f, renderPending(entry, title, '인스타 예약 발행기(로컬 PC — Notion 토큰 없음)가 남김'), { encoding: 'utf-8', flag: 'wx' })
@@ -159,7 +189,9 @@ function planLines(userId, set) {
  * 큐 한 바퀴. 반환 { code, events }. deps 는 셀프테스트용 주입점(fetchImpl·sleep·storage·pendingDir·poll).
  */
 export async function runQueue({ queueDir, env = process.env, now = new Date(), dryRun = false, once = false, log = console.log, deps = {} }) {
-  const mask = makeMask([env.INSTAGRAM_ACCESS_TOKEN, env.SUPABASE_SERVICE_ROLE_KEY, env.INSTAGRAM_APP_SECRET])
+  const secrets = [env.INSTAGRAM_ACCESS_TOKEN, env.SUPABASE_SERVICE_ROLE_KEY, env.INSTAGRAM_APP_SECRET, env.THREADS_ACCESS_TOKEN]
+  const mask = (s) => makeMask(secrets)(s)
+  const mirrorOn = env.THREADS_MIRROR_ENABLED === 'on'
   const out = (s) => log(mask(s))
   const events = []
   if (!queueDir || !fs.existsSync(queueDir)) { out(`queue missing: ${queueDir} — 큐 폴더는 자동으로 만들지 않는다`); return { code: 2, events } }
@@ -187,6 +219,58 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
     out(`✗ ${set.name}: ${reason} → failed/ (사람판단필요=${c.needsHuman})${pend ? ` · ${path.relative(REPO, pend)}` : ''}`)
   }
 
+  // 인스타 게시에 성공한 세트만 들어온다. 여기서 무슨 일이 나도 인스타 결과는 바뀌지 않는다.
+  const mirror = async (set, dst) => {
+    const file = path.join(dst, 'threads.json')
+    const record = { set: set.name, at: now.toISOString() }
+    let storage, paths = []
+    let r
+    try {
+      const text = writeThreadsText(dst, set.post.caption)
+      writeJson(file, { ...record, status: 'attempting' })
+      await (deps.sleep ?? ((ms) => new Promise((res) => setTimeout(res, ms))))(THREADS_DELAY_MS)
+      const tc = deps.threadsCreds ?? (await loadThreadsCreds(env))
+      secrets.push(tc.accessToken)
+      storage = deps.storage ?? (await makeStorage(env))
+      const prefix = `th/${crypto.randomUUID()}`
+      const urls = []
+      for (let i = 0; i < set.images.length; i++) {
+        const p = `${prefix}/${String(i + 1).padStart(2, '0')}.jpg`
+        const u = await storage.upload(p, set.images[i].buf, { contentType: 'image/jpeg', upsert: false })
+        if (u.error) throw new Error(`업로드 실패: ${u.error.message}`)
+        paths.push(p)
+        const s = await storage.createSignedUrl(p, Number(env.INSTAGRAM_SIGNED_URL_TTL_SEC) || 600)
+        if (s.error || !s.data?.signedUrl) throw new Error(`서명 URL 실패: ${s.error?.message ?? '빈 응답'}`)
+        urls.push(s.data.signedUrl)
+      }
+      r = await publishCarouselPost(tc, { imageUrls: urls, text, topicTag: THREADS_TOPIC }, ioOpts)
+    } catch (e) {
+      r = { ok: false, stage: 'prepare', reason: e.message }
+    } finally {
+      if (paths.length) {
+        const rm = await storage.remove(paths).catch((e) => ({ error: e }))
+        if (rm?.error) out(`경고: Threads 임시 이미지 삭제 실패(${paths.length}건) — 버킷에서 손으로 지운다`)
+      }
+    }
+    const result = r.ok
+      ? { ...record, status: 'published', media_id: r.id, permalink: r.permalink, published_at: r.timestamp ? new Date(r.timestamp).toISOString() : record.at }
+      : { ...record, status: r.mayHavePublished ? 'unknown' : 'failed', reason: mask(`${r.stage}: ${r.reason}`) }
+    ;(state.threads ??= []).push(result)
+    writeJson(dirs.state, state)
+    writeJson(file, result)
+    events.push({ set: set.name, action: r.ok ? 'mirrored' : 'mirror-failed', mediaId: r.id })
+    if (r.ok) { out(`✓ ${set.name}: Threads 게시됨 media_id=${r.id} ${r.permalink ?? ''}`); return }
+    out(`✗ ${set.name}: Threads 실패(재시도 없음) — ${result.reason}`)
+    try {
+      writePendingLog(pendingDir, now, {
+        setName: set.name, kind: 'threads', needsHuman: true, reason: result.reason,
+        done: `인스타는 게시됨. Threads 미러만 실패: 세트 "${set.name}". 재시도하지 않았다.`,
+        next: r.mayHavePublished ? 'Threads 계정에서 이미 올라갔는지 확인.' : '원인 확인 뒤 필요하면 사람이 Threads 에 직접 올린다. 멈추려면 THREADS_MIRROR_ENABLED 를 off 로.',
+        note: `scripts/instagram-publish.mjs · done/${set.name}/threads.json`,
+      })
+    } catch (e) { out(`상태 로그 파일 실패: ${e.message}`) }
+  }
+
   const names = fs.readdirSync(queueDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
   for (const name of names) {
     const set = readSet(path.join(queueDir, name))
@@ -196,6 +280,7 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
       events.push({ set: name, action: `dry-${d.action}`, reason: d.reason })
       out(`[dry-run] ${name}: ${d.action === 'publish' ? `게시 예정 — 이미지 ${set.images.length}장` : `${d.action} 예정 — ${d.reason}`}`)
       if (d.action === 'publish') planLines(env.INSTAGRAM_USER_ID || '<IG_USER_ID>', set).forEach(out)
+      if (d.action === 'publish' && mirrorOn) out(`  Threads 미러 예정(1분 뒤): 이미지 ${set.images.length}장 · 본문 ${threadsLength(toThreadsText(set.post.caption))}자 · 주제 태그 ${THREADS_TOPIC}`)
       if (once) break
       continue
     }
@@ -247,6 +332,7 @@ export async function runQueue({ queueDir, env = process.env, now = new Date(), 
     })
     events.push({ set: name, action: 'published', mediaId: r.id })
     out(`✓ ${name}: 게시됨 media_id=${r.id} ${r.permalink ?? ''} → done/`)
+    if (mirrorOn) await mirror(set, dst).catch((e) => out(`✗ ${name}: Threads 기록 실패 — ${e.message}`))
     if (once) break
   }
   return { code: 0, events }
@@ -289,7 +375,7 @@ function isMain() {
   try { return !!process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url)) } catch { return false }
 }
 if (isMain()) {
-  const { values: v } = parseArgs({ options: { 'dry-run': { type: 'boolean' }, once: { type: 'boolean' }, queue: { type: 'string' }, hash: { type: 'string' }, 'refresh-token': { type: 'boolean' } } })
+  const { values: v } = parseArgs({ options: { 'dry-run': { type: 'boolean' }, once: { type: 'boolean' }, queue: { type: 'string' }, hash: { type: 'string' }, 'refresh-token': { type: 'boolean' }, 'threads-preview': { type: 'string' } } })
   const envFile = process.env.INSTAGRAM_ENV_FILE || path.join(REPO, '.env.local')
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile)
   if (v.hash) {
@@ -301,8 +387,23 @@ if (isMain()) {
     console.log(approvalHash(s.post.caption, s.images.map((i) => i.sha)))
     process.exit(0)
   }
-  if (v['refresh-token']) process.exit(await refreshTokenCli({ envFile }))
-  const r = await runQueue({ queueDir: v.queue || process.env.INSTAGRAM_QUEUE_DIR || DEFAULT_QUEUE, dryRun: v['dry-run'] === true, once: v.once === true })
   // process.exit 는 Windows 에서 열린 핸들이 있으면 libuv assertion(exit 9)으로 죽는다 — 코드만 정해 두고 이벤트 루프가 스스로 끝나게 한다.
-  process.exitCode = r.code
+  if (v['threads-preview']) {
+    const s = readSet(v['threads-preview'])
+    if (!s.post) { console.error(s.postError); process.exitCode = 1 }
+    else {
+      const text = writeThreadsText(s.dir, s.post.caption)
+      console.log(`${s.name}: 이미지 ${s.images.length}장 · 본문 ${threadsLength(text)}자(원문 ${[...String(s.post.caption)].length}자) → threads.txt`)
+    }
+  } else if (v['refresh-token']) process.exitCode = await refreshTokenCli({ envFile })
+  else {
+    const queueDir = v.queue || process.env.INSTAGRAM_QUEUE_DIR || DEFAULT_QUEUE
+    const r = await runQueue({ queueDir, dryRun: v['dry-run'] === true, once: v.once === true })
+    process.exitCode = r.code
+    // 24시간 지난 게시물의 반응 수집(읽기 전용). 대상이 없으면 네트워크를 쓰지 않는다. 실패해도 게시 결과에 영향 없다.
+    if (v['dry-run'] !== true && process.env.INSTAGRAM_PUBLISH_ENABLED === 'on') {
+      try { const { runInsights } = await import('./instagram-insights.mjs'); await runInsights({ queueDir }) }
+      catch (e) { console.log(`성과 수집 실패: ${makeMask([process.env.INSTAGRAM_ACCESS_TOKEN])(e.message)}`) }
+    }
+  }
 }

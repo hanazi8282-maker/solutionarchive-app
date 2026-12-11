@@ -103,3 +103,14 @@ node scripts/instagram-insights.mjs                    # 게시 24시간 지난 
   Meta 의 일반 규칙상 Standard Access 는 앱 역할이 있는 계정 데이터에만 쓸 수 있어 본인 계정 게시는 가능할 것으로 보이지만,
   Instagram 문서에서 그 문장을 직접 찾지 못했다. 첫 `--once` 에서 권한 오류(#10·#200)가 나면 App Review 가 필요한 것이다 — 러너는
   그 실패를 `auth` 로 분류해 `사람판단필요 true` 로 남기고 재시도하지 않는다.
+
+## Threads 미러 (v71ex)
+
+- 켜기: `.env.local` 에 `THREADS_MIRROR_ENABLED=on`. 지우거나 off 면 인스타만 올린다.
+- 대상·승인: 인스타 게시에 성공한 세트만, 1분 뒤. 인스타 실패면 올리지 않는다. 계정은 `THREADS_MIRROR_USERNAME`(기본 solution_arch_)과 `/me` 가 같아야 한다.
+- 변환: 이미지 같은 순서, 해시태그만 있는 줄 삭제, 500자(이모지는 UTF-8 바이트) 초과 시 마지막 문단부터 삭제, 주제 태그 `창업`. 결과는 `threads.txt`(해시 대상 아님).
+- 미리 보기: `node scripts/instagram-publish.mjs --threads-preview <세트폴더>` (네트워크 0).
+- 기록: `done/<세트>/threads.json`, `state.json` 의 `threads[]`. 24시간 뒤 반응은 `threads_insights.json`(--once 실행이 함께 수집).
+- 실패: 재시도 없음. `ops/state/status-log-pending/` 에 `사람판단필요 true` 파일이 남는다(다음 세션이 Notion 에 올린다). 상태 `unknown` 은 이미 올라갔는지 사람이 확인한다.
+- 문서(posts.md·overview.md, 2026-12-11 확인): 캐러셀 2~20장, 본문 500자, 주제 태그 1개(1~50자, `.` `&` 불가), API 게시 24시간 250건.
+  캐러셀 컨테이너의 `topic_tag` 적용은 문서에 명시가 없다 — 첫 게시에서 눈으로 확인한다.

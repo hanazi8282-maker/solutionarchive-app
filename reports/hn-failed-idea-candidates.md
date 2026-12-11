@@ -639,3 +639,15 @@
 - 작성일: 2026-12-09
 
 > Am joining you, weather is marvelous. Seriously, the last days there is a plethora of doomsday articles being published. The Guardian, BCC, etc etc. And always the conclusion is we must restrict access to it. Only politicians and oligarchs are allowed access. Maybe we shut down libraries too. In medieval times it was common to restrict access to knowledge. At the gates of Rome travelers were searched for forbidden books...
+
+## HN 50848539
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=50848539
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-11 UTC)
+- 스레드: 500 papers report randomly generated numbers as data
+- 작성자: a_bonobo
+- 작성일: 2026-12-11
+
+> Wow, that's crazy... especially to see Nature Communications on number 1, that's a fairly 'good' journal (even if it is somewhat of a 'we failed at a bigger Nature-journal so we got bounced here - i.e., you bounce from Nature to Nature Genetics to Nature Communications). The number 1 spot may be because it's a full open access article and the agents scraping the supplementary had easy access; Nature on spot 3 is a mix of open and closed access, so the agents had a harder time getting to the supp…

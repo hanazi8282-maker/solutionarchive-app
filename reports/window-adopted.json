@@ -1836,8 +1836,9 @@
       "registered_at": "2026-10-18T00:07:11.149Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-18/window-discovery-rollback-20261018T000711.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-18/window-discovery-rollback-20261018T000711.sql",
+      "evaluated_at": "2026-12-12T11:57:06.082Z"
     },
     {
       "id": "7889c6ed-54d0-4996-b6ad-3b02712743f3",
@@ -1849,8 +1850,9 @@
       "registered_at": "2026-10-18T00:07:11.149Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-18/window-discovery-rollback-20261018T000711.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-18/window-discovery-rollback-20261018T000711.sql",
+      "evaluated_at": "2026-12-12T11:57:06.082Z"
     },
     {
       "id": "b0bf5e4a-4939-44ec-b2ce-b876904193e7",
@@ -1862,8 +1864,9 @@
       "registered_at": "2026-10-18T00:07:11.149Z",
       "baseline_total_collected": 0,
       "new_per_request": 50,
-      "status": "adopted",
-      "rollback": "reports/2026-10-18/window-discovery-rollback-20261018T000711.sql"
+      "status": "kept",
+      "rollback": "reports/2026-10-18/window-discovery-rollback-20261018T000711.sql",
+      "evaluated_at": "2026-12-12T11:57:06.082Z"
     },
     {
       "id": "f4ea7345-d367-452a-ad27-691c03a3fc68",

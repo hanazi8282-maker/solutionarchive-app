@@ -651,3 +651,15 @@
 - 작성일: 2026-12-11
 
 > Wow, that's crazy... especially to see Nature Communications on number 1, that's a fairly 'good' journal (even if it is somewhat of a 'we failed at a bigger Nature-journal so we got bounced here - i.e., you bounce from Nature to Nature Genetics to Nature Communications). The number 1 spot may be because it's a full open access article and the agents scraping the supplementary had easy access; Nature on spot 3 is a mix of open and closed access, so the agents had a harder time getting to the supp…
+
+## HN 50868326
+
+- 판정: (미검토)
+- 매칭: `we shut down`
+- 원본: https://news.ycombinator.com/item?id=50868326
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-13 UTC)
+- 스레드: Show HN: Building a peer to peer "internet"
+- 작성자: econ
+- 작성일: 2026-12-12
+
+> > You will get people who want to post things that are censored elsewhere for reasons of being illegal. You will have people who want this everywhere. I think you mean they will actually do it? Illegal means it isn't allowed by authorities it doesn't mean it is undesirable or unnecessary. Once upon a time almost all dialog in the Kingdom was unmonitored. A lot of illegal things were said. If we assume (for sake of argument) that it is better to monitor dialog as to prevent people from saying wha…

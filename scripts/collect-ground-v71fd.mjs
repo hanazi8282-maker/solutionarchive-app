@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // 문서 단위 키워드 태그일 뿐이다 — 문제 종류 5분류(단계 B)의 대체가 아니다. 수집 순서·필터에만 쓴다.
 export const GAP = {
   pricing_conversion: /pric|paywall|paid user|paying|convert|conversion|free trial|freemium|upgrade|checkout|subscription|mrr|monetiz|가격|요금|유료|결제|전환율|구독|수익화|料金|価格|課金|有料|マネタイズ|収益|サブスク|定价|付费|收费|转化|订阅|变现|盈利/i,
-  refund_support: /refund|chargeback|churn|cancel|support ticket|customer support|complain|환불|해지|이탈|고객\s?응대|CS|返金|解約|問い合わせ|退款|流失|客服|投诉/i,
+  refund_support: /refund|chargeback|churn|cancel|support ticket|customer support|complain|환불|해지|이탈|고객\s?응대|返金|解約|問い合わせ|退款|流失|客服|投诉/i,
   pre_revenue: /first (customer|user|sale|dollar|paying)|\$0|zero revenue|pre-?revenue|launch|mvp|validat|no users|첫 (고객|매출|유저|사용자)|출시|런칭|검증|初売上|初めての|リリース|ローンチ|第一个(用户|客户)|上线|冷启动|0到1/i,
   differentiation: /competitor|competition|position|niche|differentiat|commodit|경쟁|포지셔닝|차별|니치|競合|差別化|ニッチ|竞品|竞争|差异化|细分/i,
   retrospective: /lesson|post-?mortem|retro|fail|shut ?down|what i learned|회고|실패|종료|폐업|접었|振り返り|失敗|撤退|反省|复盘|失败|总结|关停/i,
@@ -53,13 +53,21 @@ const CHALLENGE = /Just a moment\.\.\.|cf-chl|captcha|AliyunCaptcha|Access Denie
 class Blocked extends Error {}
 const lastHit = new Map()
 let blocks = 0
+let netFails = 0
 async function get(url, { json = false, method = 'GET', body = null, headers = {} } = {}) {
   const host = new URL(url).host
   const wait = (lastHit.get(host) || 0) + MIN_GAP_MS - Date.now()
   if (wait > 0) await sleep(wait)
   lastHit.set(host, Date.now())
-  const res = await fetch(url, { method, body, headers: { 'User-Agent': UA, ...headers }, redirect: 'follow' })
-  const text = await res.text()
+  // 네트워크 끊김(ECONNRESET 등)은 차단 신호가 아니다: 10초 뒤 한 번만 다시, 또 실패하면 그 글은 failed. 연속 5번이면 실행을 멈춘다.
+  let res, text
+  for (let attempt = 0; ; attempt++) {
+    try { res = await fetch(url, { method, body, headers: { 'User-Agent': UA, ...headers }, redirect: 'follow' }); text = await res.text(); netFails = 0; break } catch (e) {
+      if (attempt === 0) { await sleep(10000); continue }
+      if (++netFails >= 5) throw new Blocked(`network x5 ${e.cause?.code || e.message} ${url}`)
+      return null
+    }
+  }
   if (res.status === 403 || res.status === 429 || res.status === 412) {
     blocks++
     if (blocks >= 3 || CHALLENGE.test(text)) throw new Blocked(`${res.status} ${url}`)
@@ -286,7 +294,7 @@ async function run(name, max) {
   } catch (e) {
     if (!(e instanceof Blocked)) throw e
     blocked = e.message
-    await writeFile(path.join(dir, '_blocked.json'), JSON.stringify({ at: new Date().toISOString(), reason: blocked }, null, 2), 'utf8')
+    if (!blocked.startsWith('network')) await writeFile(path.join(dir, '_blocked.json'), JSON.stringify({ at: new Date().toISOString(), reason: blocked }, null, 2), 'utf8')
   } finally {
     await writeFile(stateFile, JSON.stringify(state), 'utf8')
     const summary = { source: name, started, ended: new Date().toISOString(), ...c, blocked, legal: src.legal }
@@ -301,13 +309,28 @@ function selftest() {
   assert(gapTags('첫 고객을 만난 출시 회고').includes('pre_revenue') && gapTags('첫 고객을 만난 출시 회고').includes('retrospective'), 'gap ko')
   assert(gapTags('月次の収益報告').includes('pricing_conversion'), 'gap ja')
   assert(gapTags('hello world').length === 0, 'gap none')
+  assert(gapTags('see the docs and analytics').length === 0, 'gap no CS substring')
   assert(htmlToText('<p>a&amp;b</p><script>x</script>') === 'a&b', 'html')
   assert(locs('<url><loc>https://x/a</loc><lastmod>2026-01-02</lastmod></url><url><loc>https://x/b</loc></url>').length === 2, 'locs')
   assert(between('xx<div class="a">hi</div><footer>', /class="a"/, /<footer/) === 'class="a">hi</div>', 'between')
   console.log('selftest ok')
 }
 
+// --retag: 버킷 규칙을 고친 뒤 이미 받은 글의 gap 줄만 다시 계산한다(본문 무변경).
+async function retag() {
+  const { readdir } = await import('node:fs/promises')
+  for (const name of Object.keys(SOURCES)) {
+    const dir = path.join(GROUND, name, 'items'); if (!existsSync(dir)) continue
+    for (const f of await readdir(dir)) {
+      const p = path.join(dir, f), t = await readFile(p, 'utf8')
+      const title = JSON.parse((t.match(/^title: (.*)$/m) || [0, '""'])[1]), body = t.replace(/^---[\s\S]*?---\n\n/, '')
+      await writeFile(p, t.replace(/^gap: .*$/m, 'gap: ' + JSON.stringify(gapTags(title + ' ' + body).join(','))), 'utf8')
+    }
+  }
+}
+
 if (process.argv.includes('--selftest')) selftest()
+else if (process.argv.includes('--retag')) await retag()
 else if (process.argv.includes('--list')) console.log(Object.keys(SOURCES).join('\n'))
 else {
   const name = arg('source')

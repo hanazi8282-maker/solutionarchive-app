@@ -16,8 +16,8 @@ const SRC = {
   h18: [P + 'v71es/r4/screens4/screens.md', P + 'v71es/r6/prompt-final.md'], // R4 18장, 남헌 직접 판정
 }
 const ORD = { X: 0, 약: 1, 중: 2, 강: 3 }
-// R4 18장 남헌 문장 → 서열(헉 4 > 강 3 > 중·정석·보완 2 > 약 1 > 최약·걸러야·삭제·쓰면 안 됨 0). 문장 해석은 이 표 한 곳.
-const H18 = { 'voicenote#1': 4, 'voicenote#2': 1, 'voicenote#3': 0, 'maikru#1': 1, 'maikru#2': 0, 'bossbiseo#1': 1, 'bossbiseo#2': 0, 'took#1': 3, 'took#2': 2, 'took#3': 2, 'took#4': 0, 'albami#1': 3, 'albagwanri#1': 4, 'albagwanri#2': 3, 'remm#1': 2, 'modora#1': 2, 'modora#2': 3, 'modora#3': 4 }
+// R4 18장 남헌 문장 → 서열(파일 h18-grades.json)(헉 4 > 강 3 > 중·정석·보완 2 > 약 1 > 최약·걸러야·삭제·쓰면 안 됨 0). 문장 해석은 이 표 한 곳.
+const H18 = JSON.parse(fs.readFileSync(OUT + 'h18-grades.json', 'utf8')) // 회사 키·판정은 공개 리포에 두지 않는다(~/sa-private 에만)
 const h = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 8)
 const cells = (l) => l.split('|').slice(1, -1).map((c) => c.trim())
 

@@ -1,0 +1,125 @@
+// v71fd 단계 D — 카드 다시 뽑기(칸마다 원문 인용 강제) + Opus 칸별 검수.
+//   node d.mjs sample <n> <ids.json>                 풀 스냅샷에서 표본 id 고정(층: 스타터 성공/스타터 실패·섞임/외부)
+//   node d.mjs extract <ids.json|all> <out.jsonl> [haiku|sonnet]   이야기(원문) 단위 1회 호출, 이어 돌리기
+//   node d.mjs review <d.jsonl> <rev.jsonl> [n=50]   Opus 칸별 판정 → 칸별 정확도 출력
+//   node d.mjs selftest
+// 기존 카드 칸은 건드리지 않는다. 결과는 새 줄(d_* 칸)로만 쓴다. 추론 값은 inf 에 따로, 매칭 점수에 쓰지 않는다.
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import { OUT, M, NOTICE, sha, readJsonl, llmJson, pool, quoteOk, norm, loadSources, loadEpisodeQuotes, passage, loadPool } from './lib.mjs'
+
+export const FIELDS = ['goal', 'method', 'result', 'industry', 'size', 'context', 'why', 'works_if', 'fails_if']
+export const PROMPT_VER = 'd-v3' // d-v1(Opus 50장): goal 82·context 84·scene 74 → d-v2(새 표본 50): goal 82·scene 84, 나머지 ≥86 → d-v3 goal 다시 쓰기 단계·scene 메타 서술 금지
+export const SYS = `너는 창업 사례 원문에서 "행동 카드"의 칸을 다시 뽑는 추출기다.
+${NOTICE}
+<source> 는 한 회사 이야기의 원문(영어일 수 있음)이다. <cards> 의 카드마다 그 카드가 가리키는 행동 하나에 대해 칸을 채운다. 카드의 p(문제)·a(해결)·quote(그 행동이 나온 원문 대목)로 어느 행동인지 찾는다.
+
+[공통] 고유명사(회사·사람·제품 이름)는 원문 철자 그대로 쓴다(한글 음역 금지). 원문에 없는 동기·인과·순서·채널을 더하지 않는다. 숫자·나이·기간은 원문 범위 그대로(30 to 40 years old → 30~40세).
+[칸] 값(v)은 한국어 1~2문장. 값에 쓴 내용은 전부 인용(q) 안에 있어야 한다 — 인용에 없는 내용을 값에 넣으려면 그 문장도 인용에 더한다. 인용(q)은 그 값을 뒷받침하는 원문 문장을 글자 그대로(번역·요약·생략 부호·고쳐 쓰기 금지). 여러 문장은 " | " 로 잇는다. 머리 칸(Revenue/month: …, Employees: … 같은 줄)도 원문이다.
+- goal 목적: 이 행동으로 무엇을 이루려 했나. "해결 가지" 수준으로 쓴다 = 다른 업종 회사도 같은 목적으로 검색할 수 있을 만큼 일반적이고, 무엇을 바꾸려 했는지는 보일 만큼 좁게. 좋은 예: "무료 사용자가 처음 가치를 느끼는 데 걸리는 시간 줄이기", "첫 유료 고객 10명을 광고 없이 확보하기", "해지하려는 고객 붙잡기". 나쁜 예(넓음): "매출 늘리기", "성장하기", "마케팅". 나쁜 예(좁음, 업종·도구가 박힘): "인스타 릴스로 요가복 팔기", "아마존 텍스트 광고 커미션 넘어서기", "클럽 예약 가격 투명하게 하기". 목적 문장에는 업종·제품·플랫폼·도구 이름을 넣지 않는다(그런 것은 method·industry 칸에 쓴다). 목적은 행동 전에 이루려던 것이다 — 나중에 생긴 결과나 얻은 교훈을 목적으로 쓰지 않는다. 인용(q)은 그 의도·필요가 드러난 문장이어야 한다(결과 문장 아님). 동사로 끝낸다(~하기).
+  goal 쓰는 순서: ① 이 회사의 구체 목적을 속으로 적는다 ② 거기서 업종·제품·고객 직업·플랫폼·사건 이름을 지운다 ③ 남은 뜻이 "누가 무엇을 하게/덜 하게 만들려 했나"로 서는지 본다. 예) "AI 헤드샷 품질 높이기" → "생성 결과물 품질을 고객이 쓸 수준으로 끌어올리기" / "구직자 검색 유입 늘리기" → "검색 상위 노출로 첫 사용자 유입 만들기" / "수영장에 다시 가게 하기" → "구매 고객이 제품을 쓰는 활동을 계속 이어가게 하기" / "창업자 실종을 알리기" → "서비스 위기를 이용자에게 알리고 신뢰 지키기".
+- method 방법: 어떻게 했나. 누구에게·무엇을·어떤 순서로. 원문의 숫자·실제 문구·도구 이름을 살린다.
+- result 결과: 결과 숫자(있으면 숫자와 기간). grade 를 따로: "A" = 회사 밖에서 확인할 수 있는 숫자(공개 지표, 언론·제3자 측정, 검증된 결제 데이터, 상장사 공시) / "B" = 창업자가 스스로 밝힌 숫자 / "C" = 숫자 없이 서술만.
+- industry 업종: 무엇을 누구에게 파는 회사인가(예: "B2B SaaS — 치과 예약 관리").
+- size 규모: 이 행동을 할 때(또는 글 시점) 팀 인원·매출·사용자 수. 어느 시점 값인지 적는다. 머리 칸(Revenue/month 등)은 글을 쓴 회사의 글 시점 값이다 — 카드가 다른 회사 이야기면 쓰지 않는다. 원문에 규모 숫자가 있으면 비우지 않는다.
+- context 맥락: 이 행동을 할 때의 단계(출시 전/첫 고객/매출 있음)·고객(누구)·채널(어디서) 중 원문에 있는 것. 글 시점 숫자를 행동 시점 상황으로 쓰지 않는다. 원문이 잇지 않은 두 사실을 엮지 않는다.
+- why 왜 통했나(또는 왜 안 됐나): 원문이 밝힌 작동 원리·이유("so ~ was a factor", "because", 소제목의 교훈 포함). 결과를 되풀이하지 않는다. 원문을 끝까지 찾아보고 정말 없을 때만 원문 없음.
+- works_if 통하는 조건: 원문이 "이럴 때 먹힌다/우리는 ~였기 때문에"라고 밝힌 조건.
+- fails_if 통하지 않는 조건: 원문이 밝힌 실패 조건·한계·"~라면 안 된다".
+[원문 없음] 원문에 그 칸의 근거 문장이 없으면 {"v":null,"q":null}. 일반 상식이나 짐작으로 채우지 않는다. 짐작이 꼭 필요하면 inf 에만 {"칸이름":"짐작 값"} 으로 따로 적는다(inf 는 "추론" 표시로 저장되고 매칭에 안 쓴다).
+[scene 장면] 그 행동이 나오는 대목을 한국어로 다시 쓴 단락. 길이는 공백 포함 160~240자(250자 넘으면 실패). 순서: 그때 상황 한 마디 → 실제로 한 일(누가·무엇을·어떤 문구/도구로, 일어난 순서대로) → 결과 숫자. 원문의 숫자·고유명사·실제 문구는 빠뜨리지 않는다. 창업자 말은 짧게 따옴표로 하나까지. 인용 문장을 차례로 번역해 붙이지 않는다(직역 금지) — 원문 여러 곳에서 행동 순서를 모아 장면으로 다시 엮는다. 원문에 없는 동기·인과·순서를 더하지 않고, 원문의 뜻을 뒤집지 않는다. 원문에 행동 순서가 있으면 비우지 않는다. 원문에 행동 장면이 없으면(한 줄 사실뿐) scene 은 "" — "원문은 ~라고 한다", "정확한 금액은 나오지 않는다" 같은 메타 서술로 분량을 채우지 않는다. 숫자의 단위·기간은 원문이 밝힌 만큼만(“$100K in May” 를 "월 $100K" 로 단정하지 않는다). scene_q 에 근거 원문 문장(글자 그대로, " | ").
+출력은 JSON 하나만: {"cards":[{"id":"k1","goal":{"v":"","q":""},"method":{"v":"","q":""},"result":{"v":"","q":"","grade":"B"},"industry":{"v":"","q":""},"size":{"v":"","q":""},"context":{"v":"","q":""},"why":{"v":null,"q":null},"works_if":{"v":null,"q":null},"fails_if":{"v":null,"q":null},"scene":"","scene_q":"","inf":{}}]} — 받은 id 전부, 한 번씩.`
+
+const hangul = (s) => String(s ?? '').length // 공백 포함 글자 수, 150~250 ±10 허용
+// 모델 답 → 저장 줄. 인용 대조 실패 값은 칸에서 빼 inf 로 옮긴다(추론 취급).
+export function check(raw, nt) {
+  const d = { status: {}, inf: { ...(raw.inf ?? {}) } }
+  for (const f of FIELDS) {
+    const x = raw[f] ?? {}, v = x.v == null || String(x.v).trim() === '' ? null : String(x.v).trim()
+    if (!v) { d[f] = null; d.status[f] = '원문 없음'; continue }
+    if (quoteOk(x.q, nt)) { d[f] = { v, q: x.q, ...(f === 'result' ? { grade: ['A', 'B', 'C'].includes(x.grade) ? x.grade : 'C' } : {}) }; d.status[f] = '인용' }
+    else { d[f] = null; d.inf[f] = v; d.status[f] = '인용 불일치→추론' }
+  }
+  const sc = String(raw.scene ?? '').trim(), n = hangul(sc)
+  d.scene = sc && quoteOk(raw.scene_q, nt) && n >= 140 && n <= 260 ? { v: sc, q: raw.scene_q, len: n } : null
+  d.status.scene = d.scene ? '인용' : !sc ? '원문 없음' : n < 140 || n > 260 ? `길이 ${n}` : '인용 불일치'
+  return d
+}
+
+const SALT = process.env.SALT ?? 'v71fd-d|'
+const STRAT = (k) => (k.origin !== 'starterstory' ? 'ext' : k.res === 'positive' ? 'ss_pos' : 'ss_neg')
+const [cmd, ...args] = process.argv.slice(2)
+
+if (cmd === 'sample') {
+  const [n, file] = [Number(args[0] ?? 60), args[1]], cards = loadPool()
+  const q = { ss_pos: Math.round(n * 0.5), ss_neg: Math.round(n * 0.25) }; q.ext = n - q.ss_pos - q.ss_neg
+  const pick = []
+  for (const s of Object.keys(q)) pick.push(...cards.filter((k) => STRAT(k) === s).sort((a, b) => (sha(SALT + a.id) < sha(SALT + b.id) ? -1 : 1)).slice(0, q[s]).map((k) => k.id))
+  fs.writeFileSync(file, JSON.stringify({ made: new Date().toISOString(), pool_sha: sha(fs.readFileSync(process.env.V71FD_POOL ?? 'C:/Users/DCU/Desktop/결론서자동화/solution_loop/card_pool_v2.jsonl')), rule: `sha256(${SALT}id) 오름차순, 층 50/25/25`, ids: pick }, null, 1))
+  console.log('표본', pick.length, q)
+}
+
+if (cmd === 'extract') {
+  const [ids, out, mk = 'haiku'] = args, model = M[mk]
+  const all = loadPool(), want = ids === 'all' ? null : new Set(JSON.parse(fs.readFileSync(ids, 'utf8')).ids)
+  const done = new Set(readJsonl(out).map((x) => x.id))
+  const cards = all.filter((k) => (!want || want.has(k.id)) && !done.has(k.id))
+  const src = loadSources(cards), eq = loadEpisodeQuotes(cards)
+  const groups = [...cards.reduce((m, k) => (m.get(k.story) ?? m.set(k.story, []).get(k.story)).push(k) && m, new Map()).entries()]
+  console.log(`D extract ${PROMPT_VER} ${mk}: 카드 ${cards.length} 이야기 ${groups.length} (이미 ${done.size})`)
+  let n = 0, miss = 0
+  await pool(groups, Number(process.env.CONC ?? 2), async ([story, ks]) => {
+    const s = src.get(story); if (!s) { miss += ks.length; return }
+    const quote = (k) => k.quote_orig || eq.get(k.id) || ''
+    const text = passage(s.text, ks.map(quote)), nt = norm(s.text)
+    const user = `<source title="${String(s.title ?? '').replace(/"/g, "'")}">\n${text}\n</source>\n<cards>\n${ks.map((k, i) => JSON.stringify({ id: 'k' + (i + 1), p: k.p, a: k.a, r: k.r, quote: quote(k) })).join('\n')}\n</cards>`
+    const j = await llmJson({ model, system: SYS, user, stage: 'D-extract-' + PROMPT_VER, unit: story.slice(0, 60) })
+    const got = new Map((j.cards ?? []).map((x) => [x.id, x]))
+    const lines = ks.flatMap((k, i) => { const r = got.get('k' + (i + 1)); return r ? [JSON.stringify({ id: k.id, ...check(r, nt), d_model: model, d_prompt: PROMPT_VER, d_at: new Date().toISOString() })] : [] })
+    if (lines.length) fs.appendFileSync(out, lines.join('\n') + '\n')
+    n += lines.length
+  })
+  console.log('끝', n, '원문 없음 카드', miss)
+}
+
+// Opus 칸별 검수: 원문 대목 + 뽑힌 칸 → 칸마다 맞음/틀림. 맞음 = 값이 원문과 맞고 인용이 값을 뒷받침(원문 없음이면 정말 원문에 없음).
+export const RSYS = `너는 사례 카드 검수자다. ${NOTICE}
+<source> 원문과 그 원문에서 뽑은 카드 칸(<card>)을 보고, 칸마다 판정한다.
+- 값이 있는 칸: 값이 원문 내용과 맞고, 인용(q)이 그 값을 실제로 뒷받침하면 "맞음". 원문과 다르거나, 원문에 없는 내용을 더했거나, 인용과 상관없는 값이면 "틀림".
+- 값이 null(원문 없음)인 칸: 원문에 정말 그 칸의 근거가 없으면 "맞음", 원문에 분명히 있는데 놓쳤으면 "틀림".
+- goal 은 추가로 "해결 가지" 수준이어야 맞음: 다른 업종도 같은 목적으로 찾을 수 있을 만큼 일반적이되 "매출 늘리기·성장"처럼 넓지 않고 특정 업종·도구가 박혀 좁지 않다. 수준이 어긋나면 틀림.
+- result.grade: A=회사 밖에서 확인 가능한 숫자, B=자기 신고 숫자, C=숫자 없음. 등급이 틀리면 result 를 틀림.
+- scene: 150~250자 한국어 장면으로, 원문에 없는 사실·숫자가 없고 행동의 순서·숫자·문구가 살아 있으면 맞음. 원문을 길게 직역만 했거나 사실이 틀리면 틀림. null 이면 원문에 장면이 정말 없을 때만 맞음.
+출력 JSON 하나만: {"items":[{"id":"x1","goal":"맞음","method":"맞음","result":"맞음","industry":"맞음","size":"맞음","context":"맞음","why":"맞음","works_if":"맞음","fails_if":"맞음","scene":"맞음","note":"틀린 칸만 한 줄씩 이유"}]}`
+const RF = [...FIELDS, 'scene']
+if (cmd === 'review') {
+  const [dfile, out, n = 50] = args
+  const done = new Set(readJsonl(out).map((x) => x.id))
+  const rows = readJsonl(dfile).sort((a, b) => (sha('v71fd-drev|' + a.id) < sha('v71fd-drev|' + b.id) ? -1 : 1)).slice(0, Number(n)).filter((x) => !done.has(x.id))
+  const byId = new Map(loadPool().map((k) => [k.id, k])), cards = rows.map((r) => byId.get(r.id))
+  const src = loadSources(cards), eq = loadEpisodeQuotes(cards)
+  const groups = [...rows.reduce((m, r) => { const s = byId.get(r.id).story; return (m.get(s) ?? m.set(s, []).get(s)).push(r) && m }, new Map()).entries()]
+  await pool(groups, Number(process.env.CONC ?? 2), async ([story, rs]) => {
+    const s = src.get(story), ks = rs.map((r) => byId.get(r.id))
+    const text = passage(s.text, ks.map((k) => k.quote_orig || eq.get(k.id) || ''))
+    const view = (r) => Object.fromEntries([...RF.map((f) => [f, r[f] ?? null]), ['p', byId.get(r.id).p], ['a', byId.get(r.id).a]])
+    const user = `<source>\n${text}\n</source>\n${rs.map((r, i) => `<card id="x${i + 1}">\n${JSON.stringify(view(r))}\n</card>`).join('\n')}`
+    const j = await llmJson({ model: M.opus, system: RSYS, user, stage: 'D-review', unit: story.slice(0, 60) })
+    const got = new Map((j.items ?? []).map((x) => [x.id, x]))
+    const lines = rs.flatMap((r, i) => { const v = got.get('x' + (i + 1)); return v ? [JSON.stringify({ id: r.id, d_prompt: r.d_prompt, ...Object.fromEntries(RF.map((f) => [f, v[f]])), note: v.note ?? '', status: r.status })] : [] })
+    if (lines.length) fs.appendFileSync(out, lines.join('\n') + '\n')
+  })
+  const rev = readJsonl(out), acc = {}
+  for (const f of RF) { const ok = rev.filter((x) => x[f] === '맞음').length, bad = rev.filter((x) => x[f] === '틀림').length; acc[f] = { ok, bad, pct: ok + bad ? Math.round((1000 * ok) / (ok + bad)) / 10 : null, filled: rev.filter((x) => x.status?.[f] === '인용').length } }
+  console.log(JSON.stringify({ n: rev.length, acc }, null, 1))
+  fs.writeFileSync(out.replace(/\.jsonl$/, '.acc.json'), JSON.stringify({ n: rev.length, acc }, null, 1))
+}
+
+if (cmd === 'selftest') {
+  const nt = norm('Revenue/month: $5K\n\nWe emailed 40 dentists and 12 replied within a day. It worked because they hate phone calls.')
+  const d = check({ goal: { v: '첫 고객 찾기', q: 'We emailed 40 dentists' }, method: { v: '치과 40곳 메일', q: 'we emailed 40 dentists and 12 replied' }, result: { v: '12곳 답장', q: '12 replied within a day', grade: 'Z' }, why: { v: '전화 싫어함', q: 'they love phone calls' }, size: { v: '월 5천 달러', q: 'Revenue/month: $5K' }, scene: '가'.repeat(200), scene_q: 'We emailed 40 dentists' }, nt)
+  assert.equal(d.status.goal, '인용'); assert.equal(d.result.grade, 'C'); assert.equal(d.why, null); assert.equal(d.inf.why, '전화 싫어함'); assert.equal(d.status.why, '인용 불일치→추론')
+  assert.equal(d.status.industry, '원문 없음'); assert.equal(d.status.size, '인용'); assert.equal(d.scene.len, 200)
+  assert.equal(check({ scene: '짧다', scene_q: 'We emailed 40 dentists' }, nt).scene, null)
+  console.log('selftest ok')
+}

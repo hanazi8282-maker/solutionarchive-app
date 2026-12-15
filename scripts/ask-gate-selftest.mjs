@@ -46,7 +46,11 @@ assert.equal(validateAnswers({ ...full, q1: '<b>가짜</b> 회사' }, {}).answer
 assert.equal(validateAnswers({ ...full, owner_email: 'other@x.com', q9: 'x' }, {}).answers.owner_email, undefined) // 남의 값 주입 무시
 assert.ok(companyContext(stored).includes('회사(서비스) 이름: 가짜회사'))
 assert.equal(QUESTIONS.filter((q) => q.required).length, 5)
-assert.equal(QUESTIONS.filter((q) => !q.required).length, 6)
+assert.equal(QUESTIONS.filter((q) => !q.required).length, process.env.NEXT_PUBLIC_ASK_TOP_PROBLEM === '1' ? 7 : 6)
+if (process.env.NEXT_PUBLIC_ASK_TOP_PROBLEM === '1') { // v71fd B-5: 켜면 o0 이 선택 질문 맨 앞, 요약에서도 맨 위
+  assert.equal(QUESTIONS.find((q) => !q.required).key, 'o0')
+  assert.ok(companyContext({ ...stored, o0: '유료 전환이 없음' }).startsWith('- 지금 가장 풀고 싶은 사업 문제'))
+} else assert.ok(!QUESTIONS.some((q) => q.key === 'o0'))
 
 // 발송 제한
 assert.equal(allow('k', 1, 60_000, 0), true)

@@ -37,17 +37,18 @@ async function hukRun(cards, out, stage) {
   await pool(chunks, Number(process.env.CONC ?? 2), async (b) => {
     const j = await llmJson({ model: M.opus, system: HSYS, user: b.map((k, i) => `<card id="h${i + 1}">\n${JSON.stringify(view(k))}\n</card>`).join('\n'), stage, unit: sha(b.map((k) => k.id).join()).slice(0, 12) })
     const got = new Map((j.items ?? []).map((x) => [x.id, x]))
-    const lines = b.flatMap((k, i) => { const v = got.get('h' + (i + 1)); return v ? [JSON.stringify({ id: k.id, ...v, huk: hukOf(v), label: hukOf(v) ? '헉 후보(임시)' : null, judge: M.opus, def: 'huk-definition-v1', at: new Date().toISOString() })] : [] })
+    const lines = b.flatMap((k, i) => { const v = got.get('h' + (i + 1)); return v ? [JSON.stringify({ ...v, id: k.id, huk: hukOf(v), label: hukOf(v) ? '헉 후보(임시)' : null, judge: M.opus, def: 'huk-definition-v1', at: new Date().toISOString() })] : [] })
     if (lines.length) fs.appendFileSync(out, lines.join('\n') + '\n')
   })
   return readJsonl(out)
 }
 
 // 쌍 판정 3문항(§6-2). 차이는 카드 원문 칸(p,a,o,r,w,c,quote)에 적힌 것만 인정.
+export const PAIR_VER = 'pj-v3' // pj-v2(새 쌍 50): same 72·opp 70·diff 88·최종 통과 90 → 결과 판정 규칙(섞임·미확정)과 수단 수준 예시 추가 // pj-v1(새 쌍 50, Opus 대조): same_action 일치 74% — Sonnet 이 세부 목적까지 같아야 true 로 봄 → 정의를 수단+성과 범주로 명시
 export const PSYS = `${NOTICE}
 <win> 은 결과가 좋았던 사례, <lose> 는 결과가 나빴거나 섞였던 사례다. 세 가지를 판정한다.
-1) same_action: 두 사례의 해결(a)이 본질적으로 같은 행동인가(같은 목적을 같은 방법으로). 방법이 다르거나 목적이 다르면 false.
-2) opposite_result: 결과(r)가 실제로 반대인가(한쪽은 됐고 한쪽은 안 됐다). 둘 다 됐거나 결과가 불분명하면 false.
+1) same_action: 두 사례가 같은 수단(무엇을 했나 — 예: 개발 외주, SEO 전문가 고용, 아웃바운드 영업)을 같은 범주의 성과(유입·매출·제품 완성 등)를 노리고 썼으면 true. 업종·대상·세부 목표·규모가 달라도 수단과 노린 성과 범주가 같으면 true. 수단이 다르거나(예: 광고 대 SEO) 노린 성과 범주가 다르면 false. 결과가 왜 갈렸는지는 이 문항과 무관하다(3번에서 본다). 수단은 한 단계 위 이름으로 비교한다(페이스북 광고·구글 광고·리타기팅 = 모두 "유료 광고" → true / 블로그 글 대 납품 집중 = 다른 수단 → false).
+2) opposite_result: 이 행동의 결과(r)가 실제로 반대인가. win 은 숫자나 분명한 서술로 "됐다"가 확정돼야 한다("반응 좋음, 잘 되면", "기대된다"는 미확정 → false). lose 는 이 행동이 효과 없었거나 손해였다고 적혀 있어야 한다(섞임이면 이 행동 부분이 안 됐다고 적힌 경우만 true, "손해 없음·엇갈림"뿐이면 false). 둘 다 됐거나 하나라도 불분명하면 false. 행동이 달라도(1번 false) 이 문항은 결과만 보고 따로 판정한다.
 3) diff_in_source: 왜 결과가 갈렸는지 설명하는 차이가 두 카드의 원문 칸(p,a,o,r,w,c,quote)에 글로 적혀 있는가. 짐작으로만 댈 수 있으면 false.
 diff: diff_in_source 가 true 면 그 차이 한 줄과, 근거가 된 칸 이름·문장 조각. false 면 "".
 출력 JSON 하나만: {"items":[{"id":"q1","same_action":false,"opposite_result":false,"diff_in_source":false,"diff":"","diff_field":"","reason":"한 줄"}]}`
@@ -107,9 +108,9 @@ if (cmd === 'pairs-local') {
   fs.writeFileSync(args[0], out.map((x) => JSON.stringify(x)).join('\n') + '\n')
   console.log('새 쌍', out.length, '/ 실패 카드', loses.length)
 }
-if (cmd === 'pairs-judge') { const r = await pairRun(readJsonl(args[0]).sort(ord('v71fd-pj|')).slice(0, Number(args[2] ?? 1e9)), args[1], M.sonnet, 'E-pairs-sonnet'); console.log(JSON.stringify({ judged: r.length, pass: r.filter((x) => x.pass).length, same: r.filter((x) => x.same_action).length, opp: r.filter((x) => x.opposite_result).length, diff: r.filter((x) => x.diff_in_source).length })) }
+if (cmd === 'pairs-judge') { const r = await pairRun(readJsonl(args[0]).sort(ord(process.env.SALT ?? 'v71fd-pj|')).slice(0, Number(args[2] ?? 1e9)), args[1], M.sonnet, 'E-pairs-sonnet'); console.log(JSON.stringify({ judged: r.length, pass: r.filter((x) => x.pass).length, same: r.filter((x) => x.same_action).length, opp: r.filter((x) => x.opposite_result).length, diff: r.filter((x) => x.diff_in_source).length })) }
 if (cmd === 'pairs-review') {
-  const [jfile, out, n = 50] = args, judged = readJsonl(jfile).sort(ord('v71fd-pr|')).slice(0, Number(n))
+  const [jfile, out, n = 50] = args, judged = readJsonl(jfile).sort(ord(process.env.SALT ?? 'v71fd-pr|')).slice(0, Number(n))
   const src = new Map(readJsonl(process.env.PAIRS_SRC ?? jfile.replace(/-judged.*$/, '.jsonl')).map((p) => [p.pair_id, p]))
   const r = await pairRun(judged.map((x) => src.get(x.pair_id)), out, M.opus, 'E-pairs-opus'), o = new Map(r.map((x) => [x.pair_id, x]))
   const acc = {}

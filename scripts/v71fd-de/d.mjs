@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { OUT, M, NOTICE, sha, readJsonl, llmJson, pool, quoteOk, norm, loadSources, loadEpisodeQuotes, passage, loadPool } from './lib.mjs'
 
 export const FIELDS = ['goal', 'method', 'result', 'industry', 'size', 'context', 'why', 'works_if', 'fails_if']
-export const PROMPT_VER = 'd-v4' // d-v3(Opus 50장): scene 80·works_if 84(대부분 원문 있는데 비움) → d-v4 scene 쓰는 순서·비우기 조건·인용 조각 규칙, works_if 찾을 곳, stage 칸 추가 // d-v1(Opus 50장): goal 82·context 84·scene 74 → d-v2(새 표본 50): goal 82·scene 84, 나머지 ≥86 → d-v3 goal 다시 쓰기 단계·scene 메타 서술 금지
+export const PROMPT_VER = 'd-v5' // d-v4(Opus 50장): scene 94·works_if 94, 나머지 ≥88, stage 54(근거 있는데 비움 22/23) → d-v5 stage 판단 근거 넓힘(다른 칸 그대로) // d-v3(Opus 50장): scene 80·works_if 84(대부분 원문 있는데 비움) → d-v4 scene 쓰는 순서·비우기 조건·인용 조각 규칙, works_if 찾을 곳, stage 칸 추가 // d-v1(Opus 50장): goal 82·context 84·scene 74 → d-v2(새 표본 50): goal 82·scene 84, 나머지 ≥86 → d-v3 goal 다시 쓰기 단계·scene 메타 서술 금지
 export const SYS = `너는 창업 사례 원문에서 "행동 카드"의 칸을 다시 뽑는 추출기다.
 ${NOTICE}
 <source> 는 한 회사 이야기의 원문(영어일 수 있음)이다. <cards> 의 카드마다 그 카드가 가리키는 행동 하나에 대해 칸을 채운다. 카드의 p(문제)·a(해결)·quote(그 행동이 나온 원문 대목)로 어느 행동인지 찾는다.
@@ -35,7 +35,12 @@ ${NOTICE}
   더하지 않는다: 원문이 잇지 않은 인과("그 결과", "덕분에")를 붙이지 않는다. 원문이 "아직 모른다·막 시작했다"고 하면 결과를 지어내지 않는다. 시점 표현은 원문 그대로("last week" 는 "지난주", 대화 직후로 당기지 않는다). 숫자의 단위·기간은 원문이 밝힌 만큼만(“$100K in May” 를 "월 $100K" 로 단정하지 않는다). 원문의 숫자·고유명사·실제 문구는 빠뜨리지 않는다. 창업자 말은 짧게 따옴표로 하나까지.
   메타 서술 금지: "원문은 ~라고 한다", "수치는 밝히지 않았다" 같은 문장으로 분량을 채우지 않는다.
   scene_q: 장면의 근거 원문 구절을 글자 그대로 " | " 로 2~5개. 각 조각은 원문에서 그대로 복사한 한 문장 이하(번역·생략 부호·고쳐 쓰기 금지 — 한 글자라도 다르면 장면 전체가 버려진다).
-[stage 단계] 이 행동을 할 때 회사 단계: "prelaunch"(출시 전) / "zero_rev"(출시했으나 매출 0) / "early_rev"(첫 매출 뒤, 아직 초기) / "growing"(매출이 자리 잡고 성장 중). {"v":"단계","q":"근거 원문"} — 근거는 행동 시점을 가리키는 문장(출시 전이었다, 첫 판매, 이미 월 $X 등). 글 시점 머리 칸(Revenue/month)은 행동이 글 시점 무렵일 때만. 근거가 없으면 {"v":null,"q":null}.
+[stage 단계] 이 행동을 할 때 회사 단계: "prelaunch"(출시 전) / "zero_rev"(출시했으나 매출 0) / "early_rev"(첫 매출 뒤, 아직 초기) / "growing"(매출이 자리 잡고 성장 중). {"v":"단계","q":"근거 원문"}. 단계를 직접 말한 문장이 없어도 행동 시점 전후 사실로 판단해 채운다 — 대부분의 원문에 근거가 있다:
+  · 행동이 출시·첫 판매보다 앞이면(책을 쓰다가, 개발 중, 출시 준비) prelaunch / 출시했지만 무료로만 운영·첫 매출 전이면 zero_rev.
+  · 행동 시점에 첫 고객·첫 주문이 생긴 뒤이고 매출이 작거나(월 $10K 미만, 고객 몇 명) "early on"·"since launch" 초기면 early_rev.
+  · 행동 시점에 이미 매출이 자리 잡았거나 해마다 늘고 있으면(월 $10K 이상, 연 매출 성장, 직원 여럿, ARR $1M) growing.
+  · 시점 맞추기: 행동이 "지난 1년·최근·지금도 하는 일"이면 글 시점 숫자(머리 칸 Revenue/month 포함)를 쓴다. 행동이 과거 특정 시점이면 그 시점 무렵의 숫자·사건 문장을 쓴다(글 시점 값을 과거 행동에 쓰지 않는다).
+  q 에는 판단 근거가 된 원문 문장(시점·매출·출시 사실)을 글자 그대로. 원문에 행동 시점을 짐작할 사실이 하나도 없을 때만 {"v":null,"q":null}.
 출력은 JSON 하나만: {"cards":[{"id":"k1","goal":{"v":"","q":""},"method":{"v":"","q":""},"result":{"v":"","q":"","grade":"B"},"industry":{"v":"","q":""},"size":{"v":"","q":""},"context":{"v":"","q":""},"why":{"v":null,"q":null},"works_if":{"v":null,"q":null},"fails_if":{"v":null,"q":null},"scene":"","scene_q":"","stage":{"v":null,"q":null},"inf":{}}]} — 받은 id 전부, 한 번씩.`
 
 const hangul = (s) => String(s ?? '').length // 공백 포함 글자 수, 150~250 ±10 허용

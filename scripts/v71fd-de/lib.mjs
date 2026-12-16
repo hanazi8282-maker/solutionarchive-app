@@ -25,7 +25,23 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(A
 // 여유 메모리가 V71FD_MIN_FREE_MB(1GB) 아래면 새 호출을 띄우지 않고 기다린다(같은 PC 에서 다른 판정도 돈다).
 const MIN_FREE = Number(process.env.V71FD_MIN_FREE_MB ?? 1024) * 2 ** 20
 const waitMem = async () => { while (os.freemem() < MIN_FREE) await new Promise((r) => setTimeout(r, 15000)) }
-export async function llm(o) { await waitMem(); return llm0(o) }
+// 프로세스 사이 동시 호출 제한: 자리 파일(OUT/slot-0, slot-1). 둘째 자리는 여유 3GB 이상일 때만. 죽은 pid 자리는 회수.
+const HI_FREE = Number(process.env.V71FD_CONC2_MB ?? 3072) * 2 ** 20
+const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
+function takeSlot() {
+  for (let k = 0; k < 2; k++) {
+    if (k === 1 && os.freemem() < HI_FREE) break
+    const f = OUT + 'slot-' + k
+    try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); return f } catch {}
+    const pid = Number(fs.readFileSync(f, 'utf8').split(':')[0]); if (pid && pid !== process.pid && !alive(pid)) fs.rmSync(f, { force: true })
+  }
+  return null
+}
+export async function llm(o) {
+  let slot
+  for (;;) { await waitMem(); if ((slot = takeSlot())) break; await new Promise((r) => setTimeout(r, 5000)) }
+  try { return await llm0(o) } finally { fs.rmSync(slot, { force: true }) }
+}
 function llm0({ model, system, user, stage, unit, timeoutMs = 900000 }) {
   if (spent() >= CAP) throw new Error('비용 상한 도달 ' + CAP)
   return new Promise((resolve, reject) => {

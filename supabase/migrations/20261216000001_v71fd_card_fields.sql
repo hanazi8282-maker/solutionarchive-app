@@ -1,5 +1,5 @@
 -- v71fd 단계 D·E 결과 저장(추가 전용 새 표 3개, 기존 표·값은 건드리지 않음). 상태: 적용 대기(서브에이전트 작성, 적용은 역할 세션).
--- RLS 켜고 정책 없음 = service_role 전용. 가역: 20261215000001_v71fd_card_fields_rollback.sql
+-- RLS 켜고 정책 없음 = service_role 전용. 가역: 20261216000001_v71fd_card_fields_rollback.sql
 -- card_id = 풀 카드 id(local:slug#idx · nl:… · feed:… · failory:… · cb:…). 같은 카드를 지시문 버전별로 여러 번 쌓을 수 있다(덮어쓰기 없음).
 
 -- D: 칸마다 {v, q(원문 글자 그대로)} 또는 NULL(원문 없음). inferred 는 "추론" — 매칭 점수에 쓰지 않는다.

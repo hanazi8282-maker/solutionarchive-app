@@ -1,7 +1,7 @@
 // v71fd D·E 의 DB 입출력 — 오케스트레이터(역할 세션)만 실행한다. 서브에이전트·무인 루프는 실행하지 않는다(CLAUDE.md §10.1).
 //   node db-io.mjs export-pairs <raw.json> <pairs.jsonl>   읽기 전용: outcome_pairs_repeated 전량 → 쌍 줄(win/lose 카드 원문 칸 붙임)
 //   node db-io.mjs load <d.jsonl> <huk.jsonl> <pairs-judged.jsonl> <failcount.jsonl> [--apply]
-//        기본은 드라이런(행 수·충돌만 출력). --apply 일 때만 새 표 3개(20261215000001)에 INSERT … ON CONFLICT DO NOTHING(덮어쓰기 없음).
+//        기본은 드라이런(행 수·충돌만 출력). --apply 일 때만 새 표 3개(20261216000001)에 INSERT … ON CONFLICT DO NOTHING(덮어쓰기 없음).
 import fs from 'node:fs'
 import { readJsonl, loadPool, loadEpisodeQuotes } from './lib.mjs'
 

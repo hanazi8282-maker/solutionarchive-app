@@ -663,3 +663,15 @@
 - 작성일: 2026-12-12
 
 > > You will get people who want to post things that are censored elsewhere for reasons of being illegal. You will have people who want this everywhere. I think you mean they will actually do it? Illegal means it isn't allowed by authorities it doesn't mean it is undesirable or unnecessary. Once upon a time almost all dialog in the Kingdom was unmonitored. A lot of illegal things were said. If we assume (for sake of argument) that it is better to monitor dialog as to prevent people from saying wha…
+
+## HN 50913896
+
+- 판정: (미검토)
+- 매칭: `we shut down`
+- 원본: https://news.ycombinator.com/item?id=50913896
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-16 UTC)
+- 스레드: We call upon Congress to protect open source and open-weight A.I.
+- 작성자: tock
+- 작성일: 2026-12-16
+
+> Why not shut down all the labs and make sure noone has access to such apocalyptic power. We shut down countries trying to make nukes. Why not shut down Dario who openly says AI is dangerous and then continues to build it.

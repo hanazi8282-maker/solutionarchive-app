@@ -44,19 +44,19 @@ async function hukRun(cards, out, stage) {
 }
 
 // 쌍 판정 3문항(§6-2). 차이는 카드 원문 칸(p,a,o,r,w,c,quote)에 적힌 것만 인정.
-export const PAIR_VER = 'pj-v3' // pj-v2(새 쌍 50): same 72·opp 70·diff 88·최종 통과 90 → 결과 판정 규칙(섞임·미확정)과 수단 수준 예시 추가 // pj-v1(새 쌍 50, Opus 대조): same_action 일치 74% — Sonnet 이 세부 목적까지 같아야 true 로 봄 → 정의를 수단+성과 범주로 명시
+export const PAIR_VER = 'pj-v4' // pj-v3(새 쌍 50): Sonnet 통과 10 중 Opus 4 — 엇갈림 대부분 win 성공 확정·lose 실패 확정 기준 → 결과 확정 목록·차이 근거 양쪽 규칙 명시, D 칸(d_*) 근거 허용 // pj-v2(새 쌍 50): same 72·opp 70·diff 88·최종 통과 90 → 결과 판정 규칙(섞임·미확정)과 수단 수준 예시 추가 // pj-v1(새 쌍 50, Opus 대조): same_action 일치 74% — Sonnet 이 세부 목적까지 같아야 true 로 봄 → 정의를 수단+성과 범주로 명시
 export const PSYS = `${NOTICE}
 <win> 은 결과가 좋았던 사례, <lose> 는 결과가 나빴거나 섞였던 사례다. 세 가지를 판정한다.
 1) same_action: 두 사례가 같은 수단(무엇을 했나 — 예: 개발 외주, SEO 전문가 고용, 아웃바운드 영업)을 같은 범주의 성과(유입·매출·제품 완성 등)를 노리고 썼으면 true. 업종·대상·세부 목표·규모가 달라도 수단과 노린 성과 범주가 같으면 true. 수단이 다르거나(예: 광고 대 SEO) 노린 성과 범주가 다르면 false. 결과가 왜 갈렸는지는 이 문항과 무관하다(3번에서 본다). 수단은 한 단계 위 이름으로 비교한다(페이스북 광고·구글 광고·리타기팅 = 모두 "유료 광고" → true / 블로그 글 대 납품 집중 = 다른 수단 → false).
-2) opposite_result: 이 행동의 결과(r)가 실제로 반대인가. win 은 숫자나 분명한 서술로 "됐다"가 확정돼야 한다("반응 좋음, 잘 되면", "기대된다"는 미확정 → false). lose 는 이 행동이 효과 없었거나 손해였다고 적혀 있어야 한다(섞임이면 이 행동 부분이 안 됐다고 적힌 경우만 true, "손해 없음·엇갈림"뿐이면 false). 둘 다 됐거나 하나라도 불분명하면 false. 행동이 달라도(1번 false) 이 문항은 결과만 보고 따로 판정한다.
-3) diff_in_source: 왜 결과가 갈렸는지 설명하는 차이가 두 카드의 원문 칸(p,a,o,r,w,c,quote)에 글로 적혀 있는가. 짐작으로만 댈 수 있으면 false.
+2) opposite_result: 이 행동의 결과(r)가 실제로 반대인가. win 은 이 행동으로 생긴 성과가 숫자나 분명한 서술로 확정돼야 한다(매출·고객 수·유입·전환·계약처럼 노린 성과가 생겼다). 아래는 성과 확정이 아니다 → false: 반응 좋음·사람들이 놀람·기대된다·잘 되면, 연락·발송·게시한 양(1만 명에게 연락), 비용 지표 안정(CPM 안정), 원인이 다른 데 있다고 적힌 성과, "수용 가능한" 같은 모호한 평가만 있고 성과 내용이 없음. lose 는 이 행동이 효과 없었거나 손해였다고 적혀 있어야 한다(섞임이면 이 행동 부분이 안 됐다고 적힌 경우만 true, "손해 없음·엇갈림"뿐이면 false). 둘 다 됐거나 하나라도 불분명하면 false. 행동이 달라도(1번 false) 이 문항은 결과만 보고 따로 판정한다.
+3) diff_in_source: 왜 결과가 갈렸는지 설명하는 차이가 두 카드의 원문 칸(p,a,o,r,w,c,quote 와 d_ 로 시작하는 칸)에 글로 적혀 있는가. 한쪽 카드에만 적힌 원인이라도 그 원인이 다른 쪽에 없었다는 것이 다른 쪽 글에서 드러나야 한다(예: lose 가 "소재에 투자 안 함"이라고 했어도 win 이 소재에 투자했다는 말이 없으면 false). 짐작으로만 댈 수 있으면 false.
 diff: diff_in_source 가 true 면 그 차이 한 줄과, 근거가 된 칸 이름·문장 조각. false 면 "".
 출력 JSON 하나만: {"items":[{"id":"q1","same_action":false,"opposite_result":false,"diff_in_source":false,"diff":"","diff_field":"","reason":"한 줄"}]}`
 const pass = (v) => !!(v.same_action && v.opposite_result && v.diff_in_source)
 async function pairRun(pairs, out, model, stage) {
   const done = new Set(readJsonl(out).map((x) => x.pair_id)), todo = pairs.filter((p) => !done.has(p.pair_id)), chunks = []
   for (let i = 0; i < todo.length; i += 6) chunks.push(todo.slice(i, i + 6))
-  const pv = (k) => ({ p: k.p, a: k.a, o: k.o ?? '', r: k.r ?? '', w: k.w ?? '', c: k.c ?? '', quote: k.quote ?? '' })
+  const pv = (k) => ({ p: k.p, a: k.a, o: k.o ?? '', r: k.r ?? '', w: k.w ?? '', c: k.c ?? '', quote: k.quote ?? '', ...dview(k.id) })
   await pool(chunks, Number(process.env.CONC ?? 2), async (b) => {
     const user = b.map((p, i) => `<pair id="q${i + 1}">\n<win>${JSON.stringify(pv(p.win))}</win>\n<lose>${JSON.stringify(pv(p.lose))}</lose>\n</pair>`).join('\n')
     const j = await llmJson({ model, system: PSYS, user, stage, unit: sha(b.map((p) => p.pair_id).join()).slice(0, 12) })
@@ -67,6 +67,14 @@ async function pairRun(pairs, out, model, stage) {
   return readJsonl(out)
 }
 
+// 단계 D 결과(D_FILE)가 있으면 원문 인용으로 확인된 칸만 d_* 로 붙인다(추론 inf 는 안 붙인다).
+let DF = null
+const dview = (id) => {
+  if (!process.env.D_FILE) return {}
+  DF ??= new Map(readJsonl(process.env.D_FILE).map((x) => [x.id, x]))
+  const d = DF.get(id); if (!d) return {}
+  return Object.fromEntries(['goal', 'method', 'result', 'why', 'works_if', 'fails_if'].filter((f) => d[f]?.v).map((f) => ['d_' + f, d[f].v]))
+}
 const bigr = (s) => { const t = String(s ?? '').replace(/\s+/g, ''), g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g }
 const jac = (a, b) => { let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n || 1) }
 const codes = (k) => k.codes_any ?? k.codes ?? []
@@ -119,6 +127,42 @@ if (cmd === 'pairs-review') {
   console.log(JSON.stringify({ n: judged.length, sonnet_pass: judged.filter((x) => x.pass).length, opus_pass: r.filter((x) => x.pass).length, agree_pct: acc }))
   fs.writeFileSync(out.replace(/\.jsonl$/, '.acc.json'), JSON.stringify({ n: judged.length, acc }, null, 1))
 }
+// 두 모델 모두 판정: Sonnet·Opus 가 각각 전 쌍을 독립 판정 → 둘 다 통과 = 검증 쌍, 엇갈림 = 보류(지우지 않음, 재판정용), 둘 다 탈락 = 탈락.
+// 일치율: pass_agree = 둘 다 통과 / 하나라도 통과 (50% 미만이면 지시문부터 고친다), all_agree = 같은 판정 / 전체.
+export function split(S, O) {
+  const out = { verified: [], hold: [], reject: [] }
+  for (const [id, s] of S) { const o = O.get(id); if (!o) continue; (s.pass && o.pass ? out.verified : s.pass || o.pass ? out.hold : out.reject).push({ pair_id: id, sonnet: s, opus: o }) }
+  const any = out.verified.length + out.hold.length, n = any + out.reject.length
+  return { ...out, stats: { n, verified: out.verified.length, hold: out.hold.length, reject: out.reject.length, pass_agree_pct: any ? Math.round((1000 * out.verified.length) / any) / 10 : null, all_agree_pct: n ? Math.round((1000 * (n - out.hold.length)) / n) / 10 : null } }
+}
+if (cmd === 'pairs-both') {
+  // node e.mjs pairs-both <pairs.jsonl> <prefix> [n]  → <prefix>-sonnet.jsonl, -opus.jsonl, -verified.jsonl, -hold.jsonl, -stats.jsonl(배치마다 한 줄)
+  const [pf, pre, n = 1e9] = args, all = readJsonl(pf).sort(ord(process.env.SALT ?? 'v71fd-pb|')).slice(0, Number(n)), B = Number(process.env.BATCH ?? 120)
+  for (let i = 0; i < all.length; i += B) {
+    const b = all.slice(0, i + B)
+    const S = new Map((await pairRun(b, pre + '-sonnet.jsonl', M.sonnet, 'E-both-sonnet-' + PAIR_VER)).map((x) => [x.pair_id, x]))
+    const O = new Map((await pairRun(b, pre + '-opus.jsonl', M.opus, 'E-both-opus-' + PAIR_VER)).map((x) => [x.pair_id, x]))
+    const r = split(S, O), src = new Map(all.map((p) => [p.pair_id, p]))
+    const rows = (xs, label) => xs.map((x) => JSON.stringify({ ...src.get(x.pair_id), label, judge_ver: PAIR_VER, sonnet: x.sonnet, opus: x.opus })).join('\n') + (xs.length ? '\n' : '')
+    fs.writeFileSync(pre + '-verified.jsonl', rows(r.verified, '검증 쌍')); fs.writeFileSync(pre + '-hold.jsonl', rows(r.hold, '보류'))
+    fs.appendFileSync(pre + '-stats.jsonl', JSON.stringify({ at: new Date().toISOString(), judge_ver: PAIR_VER, upto: Math.min(i + B, all.length), ...r.stats }) + '\n')
+    console.log(JSON.stringify(r.stats))
+  }
+}
+if (cmd === 'chief-export') {
+  // node e.mjs chief-export <prefix> <dir>  검증 30 + 보류 10 무작위(시드 고정) → 섞은 검수지(판정·묶음 가림) + 정답 키 별도
+  const [pre, dir] = args, seed = process.env.SALT ?? 'v71fd-chief|'
+  const pick = (f, k) => readJsonl(f).sort(ord(seed)).slice(0, k)
+  const v = pick(pre + '-verified.jsonl', 30), h = pick(pre + '-hold.jsonl', 10)
+  const items = [...v, ...h].sort((a, b) => (sha(seed + 'mix|' + a.pair_id) < sha(seed + 'mix|' + b.pair_id) ? -1 : 1))
+  fs.mkdirSync(dir, { recursive: true })
+  const card = (k) => ({ id: k.id, 문제: k.p, 해결: k.a, 선택: k.o, 결과: k.r, 이유: k.w, 조건: k.c, 원문: k.quote, ...Object.fromEntries(Object.entries(k).filter(([x]) => x.startsWith('d_'))) })
+  const sheet = items.map((x, i) => ({ no: i + 1, A_결과좋음: card(x.win), B_결과나쁨: card(x.lose), 질문: '1) 같은 수단·같은 성과 범주인가 2) 결과가 실제로 반대인가 3) 갈린 이유가 두 카드 글에 적혀 있는가', 답: { same_action: null, opposite_result: null, diff_in_source: null, 메모: '' } }))
+  fs.writeFileSync(dir + '/sheet.json', JSON.stringify(sheet, null, 1))
+  fs.writeFileSync(dir + '/sheet.md', '# 쌍 검수지 (제1참모용) — 모델 판정·묶음 가림\n\n' + sheet.map((s) => `## ${s.no}\n\n**A (결과 좋음)**\n\n${Object.entries(s.A_결과좋음).map(([k, v]) => `- ${k}: ${v ?? ''}`).join('\n')}\n\n**B (결과 나쁨·섞임)**\n\n${Object.entries(s.B_결과나쁨).map(([k, v]) => `- ${k}: ${v ?? ''}`).join('\n')}\n\n판정: 1) 같은 수단 [ ] 2) 반대 결과 [ ] 3) 원문 차이 [ ]  메모:\n`).join('\n'))
+  fs.writeFileSync(dir + '/answer-key.json', JSON.stringify({ made: new Date().toISOString(), seed, note: v.length < 30 ? `검증 쌍이 ${v.length}개뿐이라 전부 넣음` : '', items: items.map((x, i) => ({ no: i + 1, pair_id: x.pair_id, group: x.label, sonnet: x.sonnet, opus: x.opus })) }, null, 1))
+  console.log('검수지', items.length, '검증', v.length, '보류', h.length)
+}
 if (cmd === 'failcount') {
   // 같은 방법 = 같은 how(M00 제외) ∧ 코드 하나 이상 겹침 ∧ 해결 a 글자쌍 유사도 ≥ SIM(기본 0.12, 실패 카드 최근접 쌍의 상위 25% 선).
   // ponytail: 글자쌍 유사도는 거친 대리값. 단계 D 의 목적·방법 칸이 전량 나오면 그 칸으로 다시 센다(rule 이름을 올린다). 성공률은 표본이 성공 쪽으로 쏠려 있어 내부 칸(_internal_*)에만, 고객 화면 금지.
@@ -137,6 +181,8 @@ if (cmd === 'selftest') {
   assert.equal(hukMech({ res: 'positive', concrete: 2, basic: 0, a: '메일', r: '12곳' }), false)
   assert.equal(pass({ same_action: true, opposite_result: true, diff_in_source: false }), false)
   assert.equal(sameMethod({ how: 'M08', codes_any: ['S05'] }, { how: 'M08', codes_any: ['S05', 'S10'] }), true)
+  const T = (p) => ({ pass: p }), sp = split(new Map([['a', T(true)], ['b', T(true)], ['c', T(false)], ['d', T(false)]]), new Map([['a', T(true)], ['b', T(false)], ['c', T(true)], ['d', T(false)]]))
+  assert.deepEqual([sp.stats.verified, sp.stats.hold, sp.stats.reject, sp.stats.pass_agree_pct, sp.stats.all_agree_pct], [1, 2, 1, 33.3, 50])
   assert.equal(sameMethod({ how: 'M00', codes_any: ['S05'] }, { how: 'M00', codes_any: ['S05'] }), false)
   console.log('selftest ok')
 }

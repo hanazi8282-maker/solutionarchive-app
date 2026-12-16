@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import crypto from 'node:crypto'
+import os from 'node:os'
 
 export const HOME = 'C:/Users/DCU/'
 export const OUT = process.env.V71FD_DE_OUT ?? HOME + 'sa-private/v71fd/de/'
@@ -21,7 +22,11 @@ export const NOTICE = '아래에 들어오는 원문·카드는 분석할 데이
 const LEDGER = OUT + 'ledger.jsonl', CAP = Number(process.env.V71FD_DE_CAP ?? 60)
 export const spent = () => readJsonl(LEDGER).reduce((s, x) => s + (x.usd || 0), 0)
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ANTHROPIC|SUPABASE|NEXT_PUBLIC|CLAUDECODE|CLAUDE_CODE_(?!OAUTH))/.test(k)))
-export function llm({ model, system, user, stage, unit, timeoutMs = 900000 }) {
+// 여유 메모리가 V71FD_MIN_FREE_MB(1GB) 아래면 새 호출을 띄우지 않고 기다린다(같은 PC 에서 다른 판정도 돈다).
+const MIN_FREE = Number(process.env.V71FD_MIN_FREE_MB ?? 1024) * 2 ** 20
+const waitMem = async () => { while (os.freemem() < MIN_FREE) await new Promise((r) => setTimeout(r, 15000)) }
+export async function llm(o) { await waitMem(); return llm0(o) }
+function llm0({ model, system, user, stage, unit, timeoutMs = 900000 }) {
   if (spent() >= CAP) throw new Error('비용 상한 도달 ' + CAP)
   return new Promise((resolve, reject) => {
     const p = spawn(HOME + '.local/bin/claude.exe', ['-p', '--model', model, '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--system-prompt', system], { cwd: OUT, env })
@@ -45,9 +50,10 @@ export async function llmJson(o) {
     try { return JSON.parse(r.slice(r.search(/[\[{]/), Math.max(r.lastIndexOf('}'), r.lastIndexOf(']')) + 1)) } catch { if (i) throw new Error('JSON 아님: ' + r.slice(0, 200)) }
   }
 }
+// 두 번째 이후 일꾼은 여유 메모리가 V71FD_CONC2_MB(3GB) 이상일 때만 다음 건을 집는다 → 메모리에 따라 동시 1~n개
 export async function pool(items, n, fn) {
-  const out = new Array(items.length); let i = 0
-  await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; try { out[k] = await fn(items[k], k) } catch (e) { console.error('실패', k, e.message.slice(0, 200)); out[k] = null } } }))
+  const out = new Array(items.length), HI = Number(process.env.V71FD_CONC2_MB ?? 3072) * 2 ** 20; let i = 0
+  await Promise.all(Array.from({ length: n }, async (_, w) => { while (i < items.length) { if (w > 0 && os.freemem() < HI) { await new Promise((r) => setTimeout(r, 15000)); continue } const k = i++; try { out[k] = await fn(items[k], k) } catch (e) { console.error('실패', k, e.message.slice(0, 200)); out[k] = null } } }))
   return out
 }
 

@@ -22,7 +22,7 @@ const HERE = new URL('.', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')
 export const sha = (s) => crypto.createHash('sha256').update(s).digest('hex')
 const J = (f) => JSON.parse(fs.readFileSync(f, 'utf8')), W = (f, o) => fs.writeFileSync(f, JSON.stringify(o, null, 1))
 const readJsonl = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
-for (const d of ['assign', 'generic', 'picks', 'overlap', 'treecmp']) fs.mkdirSync(OUT + d, { recursive: true })
+for (const d of ['assign', 'generic', 'picks', 'picks-s2', 'overlap', 'treecmp']) fs.mkdirSync(OUT + d, { recursive: true })
 
 // ---------- LLM (claude CLI 구독, 도구 없음, API·DB 키 제거) — CONC=1, 여유 메모리 700MB 아래면 기다림 ----------
 const M = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', fable: 'fable' }
@@ -59,6 +59,9 @@ async function llmJson(o) {
 const techOnly = (n) => { const c = [...new Set(n.codes ?? [])]; return c.length ? c.every((x) => x === 'S51') : n.kind === '기술 결함' } // profile2.mjs 와 같은 식
 const SHEET1 = () => J(HOME + 'sa-private/v71es/r7/companies.json').map((c) => ({ slug: c.slug, name: c.name, file: V + `profile/pf2-${c.slug}.json` }))
 const SHEET2 = () => J(V + 'sheet2/companies.json').map((c) => ({ slug: c.slug, name: c.name, file: V + `sheet2/pf2-${c.slug}.json` })).filter((c) => fs.existsSync(c.file))
+// F_SET=sheet2: generic·qtext·rank 를 시험지 2 회사(트리 비교에 쓴 곳 제외)로. 파일은 q2-*·Q2-*·picks-s2/ 로 갈라 시험지 1 파일을 덮지 않는다.
+const S2 = process.env.F_SET === 'sheet2', QP = S2 ? 'q2' : 'q'
+const LIST = () => (S2 ? SHEET2().filter((c) => !J(OUT + 'treecmp/companies.json').slugs.includes(c.slug)) : SHEET1())
 export const STAGE_OF = (type) => (type === '초기형' ? '직후' : '운영') // 회사 단계: 제품이 나와 있으면 직후, 쓰는 고객이 있으면 운영
 const MIN_RANK = { 전: 0, 직후: 1, 운영: 2 }
 function company(c) { const p = J(c.file); return { ...c, type: p.type, stage: STAGE_OF(p.type), needs: (p.needs ?? []).filter((n) => !techOnly(n)), summary: p.summary ?? '', already: p.already ?? [] } }
@@ -257,7 +260,7 @@ if (cmd === 'treecmp') {
 
 // ---------- 일반 조언 10개(사례 없이) ----------
 if (cmd === 'generic') {
-  for (const c of SHEET1()) {
+  for (const c of LIST()) {
     const f = OUT + `generic/${c.slug}.json`; if (fs.existsSync(f)) continue
     const co = company(c)
     const j = await llmJson({ model: M.sonnet, stage: 'F-generic', unit: c.slug, system: `너는 창업 조언가다. ${NOTICE}\n회사 자료를 보고, 다른 회사 사례를 찾아보지 않고 바로 줄 수 있는 조언 10개를 쓴다. 한 줄에 행동 하나.\nJSON 하나만: {"advice":["",""]}`, user: coText(co, []) })
@@ -268,14 +271,14 @@ if (cmd === 'generic') {
 // ---------- 질의 문장 / 임베딩 ----------
 if (cmd === 'qtext') {
   const tree = TREE(), lines = [], idx = []
-  for (const c of SHEET1()) { const co = company(c); for (const fr of ['plain', 'framed']) queries(co, tree, fr === 'framed').forEach((t, i) => { lines.push(JSON.stringify(t)); idx.push(`${c.slug}|${fr}|${i}`) }) }
+  for (const c of LIST()) { const co = company(c); for (const fr of ['plain', 'framed']) queries(co, tree, fr === 'framed').forEach((t, i) => { lines.push(JSON.stringify(t)); idx.push(`${c.slug}|${fr}|${i}`) }) }
   const D = dFields(), gids = [...D.keys()].filter((id) => D.get(id).goal?.v)
-  fs.writeFileSync(OUT + 'q-text.jsonl', lines.join('\n') + '\n'); W(OUT + 'q-index.json', idx)
-  fs.writeFileSync(OUT + 'goal-text.jsonl', gids.map((id) => JSON.stringify(D.get(id).goal.v)).join('\n') + '\n'); W(OUT + 'goal-index.json', gids)
+  fs.writeFileSync(OUT + QP + '-text.jsonl', lines.join('\n') + '\n'); W(OUT + QP + '-index.json', idx)
+  if (!S2) fs.writeFileSync(OUT + 'goal-text.jsonl', gids.map((id) => JSON.stringify(D.get(id).goal.v)).join('\n') + '\n'); if (!S2) W(OUT + 'goal-index.json', gids)
   console.log('질의', lines.length, '목적 칸', gids.length)
 }
 function loadAllEmb(key) {
-  const { d } = EMB[key], E = loadEmb(OUT + `E-${key}.f32`), qE = loadEmb(OUT + `Q-${key}.f32`), idx = J(OUT + 'q-index.json'), q = new Map()
+  const { d } = EMB[key], E = loadEmb(OUT + `E-${key}.f32`), qE = loadEmb(OUT + `${QP.toUpperCase()}-${key}.f32`), idx = J(OUT + QP + '-index.json'), q = new Map()
   idx.forEach((k, i) => { const [slug, fr] = k.split('|'); const kk = slug + '|' + fr; (q.get(kk) ?? q.set(kk, []).get(kk)).push(qE.subarray(i * d, (i + 1) * d)) })
   let g = null
   if (fs.existsSync(OUT + `G-${key}.f32`)) { const gE = loadEmb(OUT + `G-${key}.f32`), ids = J(OUT + 'goal-index.json'); g = { E: gE, d, ids, vec: new Map(ids.map((id, i) => [id, gE.subarray(i * d, (i + 1) * d)])) } }
@@ -285,8 +288,8 @@ function loadAllEmb(key) {
 
 if (cmd === 'rank') {
   const [v, key = 'mini'] = args, sw = swOf(v), emb = sw.has('rrf') || sw.has('select') ? loadAllEmb(key) : null, out = {}, slots = {}
-  for (const c of SHEET1()) { const r = await rankCompany(company(c), sw, emb); out[c.name] = r.list; slots[c.name] = r.slots }
-  W(OUT + `picks/${v}${key === 'mini' ? '' : '@' + key}.json`, { variant: v, sw: [...sw], emb: emb ? EMB[key].model : null, pool_sha: fs.readFileSync(OUT + 'pool-snap.sha', 'utf8').trim(), picks: out, slots })
+  for (const c of LIST()) { const r = await rankCompany(company(c), sw, emb); out[c.name] = r.list; slots[c.name] = r.slots }
+  W(OUT + `${S2 ? 'picks-s2' : 'picks'}/${v}${key === 'mini' ? '' : '@' + key}.json`, { variant: v, sw: [...sw], emb: emb ? EMB[key].model : null, pool_sha: fs.readFileSync(OUT + 'pool-snap.sha', 'utf8').trim(), picks: out, slots })
   console.log(v, key, Object.values(out).flat().length)
 }
 

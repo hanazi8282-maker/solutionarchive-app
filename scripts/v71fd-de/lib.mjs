@@ -39,8 +39,9 @@ function takeSlot() {
 }
 export async function llm(o) {
   let slot
-  for (;;) { await waitMem(); if ((slot = takeSlot())) break; await new Promise((r) => setTimeout(r, 5000)) }
-  try { return await llm0(o) } finally { fs.rmSync(slot, { force: true }) }
+  for (;;) { await waitMem(); if ((slot = takeSlot())) break; await new Promise((r) => setTimeout(r, 1000 + Math.random() * 3000)) }
+  // 놓은 직후 4초 쉬어 다른 프로세스가 자리를 잡게 한다(같은 프로세스가 독차지하던 문제)
+  try { return await llm0(o) } finally { fs.rmSync(slot, { force: true }); await new Promise((r) => setTimeout(r, 4000)) }
 }
 function llm0({ model, system, user, stage, unit, timeoutMs = 900000 }) {
   if (spent() >= CAP) throw new Error('비용 상한 도달 ' + CAP)

@@ -20,6 +20,7 @@ on:
       prev_e_left: { description: '직전 실행 시작 때 남은 E', default: '' }
       shards: { description: '조각 수 1~3', default: '3' }
       conc: { description: '조각당 동시 호출', default: '2' }
+      diag: { description: '1 = 진단만(장부 집계 숫자 + 시험 호출 1번). 추출은 안 돈다', default: '' }
 
 concurrency:
   group: v71fd-d-full
@@ -34,7 +35,48 @@ env:
   S: scripts/v71fd-de
 
 jobs:
+  # 진단(12/17): 상한에 걸려 멈춘 원인 확인용. 공개 로그에는 숫자·모델 이름만 찍는다(이야기 이름·원문 없음).
+  diag:
+    if: inputs.diag == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: 장부 집계(숫자만)
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          export V71FD_HOME=$RUNNER_TEMP/h/
+          node $S/store.mjs pull out > /dev/null
+          O=${V71FD_HOME}sa-private/v71fd/de/ node -e '
+            const fs=require("fs"),O=process.env.O
+            for(const f of fs.readdirSync(O).filter(f=>/^ledger.*\.jsonl$/.test(f)).sort()){
+              const r=fs.readFileSync(O+f,"utf8").split("\n").filter(Boolean).map(l=>JSON.parse(l))
+              const by={}
+              for(const x of r){const k=(x.stage||"?")+" "+(x.model||"?");(by[k]??=[]).push(Number(x.usd)||0)}
+              for(const [k,v] of Object.entries(by)){v.sort((a,b)=>a-b);const s=v.reduce((a,b)=>a+b,0)
+                console.log(f,"|",k,"| n",v.length,"sum",s.toFixed(2),"mean",(s/v.length).toFixed(4),"p50",v[v.length>>1].toFixed(4),"p90",v[Math.floor(v.length*.9)].toFixed(4),"max",v.at(-1).toFixed(4))}
+            }
+            for(const f of fs.readdirSync(O).filter(f=>/^errors.*\.jsonl$/.test(f)).sort()) console.log(f,"줄",fs.readFileSync(O+f,"utf8").split("\n").filter(Boolean).length)'
+      - name: 시험 호출 1번(짧은 고정 문장, 비용·모델만 출력)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          npm i -g @anthropic-ai/claude-code@$CLI_VERSION >/dev/null 2>&1
+          claude --version
+          mkdir -p $RUNNER_TEMP/t && cd $RUNNER_TEMP/t
+          echo 'Reply with the single word: ok' | claude -p --model claude-haiku-5-5 --output-format json --tools '' --strict-mcp-config --setting-sources '' --system-prompt 'You are a test.' > out.json || true
+          node -e '
+            const j=JSON.parse(require("fs").readFileSync("out.json","utf8"))
+            const pick=(o)=>o&&Object.fromEntries(Object.entries(o).filter(([k,v])=>typeof v==="number"))
+            console.log(JSON.stringify({is_error:j.is_error,total_cost_usd:j.total_cost_usd,num_turns:j.num_turns,usage:pick(j.usage),modelUsage:j.modelUsage&&Object.fromEntries(Object.entries(j.modelUsage).map(([m,u])=>[m,pick(u)]))}))'
+
   plan:
+    if: inputs.diag != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:

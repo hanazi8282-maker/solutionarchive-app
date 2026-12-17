@@ -6,7 +6,7 @@
 // 기존 카드 칸은 건드리지 않는다. 결과는 새 줄(d_* 칸)로만 쓴다. 추론 값은 inf 에 따로, 매칭 점수에 쓰지 않는다.
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-import { OUT, M, NOTICE, sha, readJsonl, llmJson, pool, quoteOk, norm, loadSources, loadEpisodeQuotes, passage, loadPool } from './lib.mjs'
+import { OUT, M, NOTICE, sha, readJsonl, llmJson, pool, quoteOk, norm, loadSources, loadEpisodeQuotes, passage, loadPool, stopped, errKind } from './lib.mjs'
 
 export const FIELDS = ['goal', 'method', 'result', 'industry', 'size', 'context', 'why', 'works_if', 'fails_if']
 export const PROMPT_VER = 'd-v5' // d-v4(Opus 50장): scene 94·works_if 94, 나머지 ≥88, stage 54(근거 있는데 비움 22/23) → d-v5 stage 판단 근거 넓힘(다른 칸 그대로) // d-v3(Opus 50장): scene 80·works_if 84(대부분 원문 있는데 비움) → d-v4 scene 쓰는 순서·비우기 조건·인용 조각 규칙, works_if 찾을 곳, stage 칸 추가 // d-v1(Opus 50장): goal 82·context 84·scene 74 → d-v2(새 표본 50): goal 82·scene 84, 나머지 ≥86 → d-v3 goal 다시 쓰기 단계·scene 메타 서술 금지
@@ -63,6 +63,8 @@ export function check(raw, nt) {
 }
 
 const SALT = process.env.SALT ?? 'v71fd-d|'
+// 조각: SHARD=k/n 이면 이야기 id 해시 % n === k 인 이야기만(같은 이야기의 카드는 한 조각에). 비우면 전부(PC).
+export const inShard = (story, spec = process.env.SHARD) => { if (!spec) return true; const [k, n] = spec.split('/').map(Number); return parseInt(sha('v71fe|' + story).slice(0, 8), 16) % n === k }
 const STRAT = (k) => (k.origin !== 'starterstory' ? 'ext' : k.res === 'positive' ? 'ss_pos' : 'ss_neg')
 const [cmd, ...args] = process.argv.slice(2)
 
@@ -78,8 +80,9 @@ if (cmd === 'sample') {
 if (cmd === 'extract') {
   const [ids, out, mk = 'haiku'] = args, model = M[mk]
   const all = loadPool(), want = ids === 'all' ? null : new Set(JSON.parse(fs.readFileSync(ids, 'utf8')).ids)
-  const done = new Set(readJsonl(out).map((x) => x.id))
-  const cards = all.filter((k) => (!want || want.has(k.id)) && !done.has(k.id))
+  // V71FD_SKIP = 쉼표로 이은 다른 결과 파일(PC 의 d-full.jsonl·다른 조각 파일) — 거기 있는 id 도 건너뛴다. 쓰기는 out 하나에만.
+  const done = new Set([out, ...(process.env.V71FD_SKIP ?? '').split(',').filter(Boolean)].flatMap((f) => readJsonl(f).map((x) => x.id)))
+  const cards = all.filter((k) => (!want || want.has(k.id)) && !done.has(k.id) && inShard(k.story))
   const src = loadSources(cards), eq = loadEpisodeQuotes(cards)
   const groups = [...cards.reduce((m, k) => (m.get(k.story) ?? m.set(k.story, []).get(k.story)).push(k) && m, new Map()).entries()]
   console.log(`D extract ${PROMPT_VER} ${mk}: 카드 ${cards.length} 이야기 ${groups.length} (이미 ${done.size})`)
@@ -95,7 +98,10 @@ if (cmd === 'extract') {
     if (lines.length) fs.appendFileSync(out, lines.join('\n') + '\n')
     n += lines.length
   })
-  console.log('끝', n, '원문 없음 카드', miss)
+  const why = stopped()
+  console.log('끝', n, '원문 없음 카드', miss, '멈춤', why ?? '-')
+  // 3 = 사용 한도 30분 연속, 4 = 비용 상한, 5 = 마감 시각(다음 실행으로). 워크플로가 이 값으로 다음 순서를 건너뛴다.
+  process.exitCode = { 'limit-30m': 3, cap: 4, deadline: 5 }[why] ?? 0
 }
 
 // Opus 칸별 검수: 원문 대목 + 뽑힌 칸 → 칸마다 맞음/틀림. 맞음 = 값이 원문과 맞고 인용이 값을 뒷받침(원문 없음이면 정말 원문에 없음).
@@ -139,5 +145,11 @@ if (cmd === 'selftest') {
   assert.equal(d.status.industry, '원문 없음'); assert.equal(d.status.size, '인용'); assert.equal(d.scene.len, 200)
   assert.equal(check({ stage: { v: 'early_rev', q: 'Revenue/month: $5K' } }, nt).stage.v, 'early_rev'); assert.equal(check({ stage: { v: 'big', q: 'Revenue/month: $5K' } }, nt).stage, null)
   assert.equal(check({ scene: '짧다', scene_q: 'We emailed 40 dentists' }, nt).scene, null)
+  // 조각: 3조각이 겹치지 않고 전부 덮는다
+  const st = Array.from({ length: 300 }, (_, i) => 'story-' + i), parts = [0, 1, 2].map((k) => st.filter((x) => inShard(x, k + '/3')))
+  assert.equal(parts.flat().length, 300); assert.equal(new Set(parts.flat()).size, 300); assert.ok(parts.every((p) => p.length > 60))
+  assert.equal(inShard('x', ''), true)
+  // 공개 로그에는 종류만: 모델 답이 섞인 메시지는 json 으로, 한도 문구는 limit 으로
+  assert.equal(errKind('JSON 아님: 429 rate limit 원문'), 'json'); assert.equal(errKind('Claude AI usage limit reached|1734'), 'limit'); assert.equal(errKind('exit 1 API Error: 529 overloaded'), 'limit'); assert.equal(errKind('비용 상한 도달 300'), 'cap')
   console.log('selftest ok')
 }

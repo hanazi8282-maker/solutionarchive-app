@@ -10,7 +10,7 @@
 // 쌍 줄 모양: {pair_id, win:{id,p,a,o,r,w,c,quote}, lose:{...}}. diff_candidates 는 받지도 쓰지도 않는다.
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-import { M, NOTICE, sha, readJsonl, llmJson, pool, loadPool, loadEpisodeQuotes } from './lib.mjs'
+import { M, NOTICE, sha, readJsonl, llmJson, pool, loadPool, loadEpisodeQuotes, stopped } from './lib.mjs'
 
 const ord = (salt) => (a, b) => (sha(salt + a.id) < sha(salt + b.id) ? -1 : 1)
 const NUM = /\d/
@@ -147,6 +147,7 @@ if (cmd === 'pairs-both') {
     fs.writeFileSync(pre + '-verified.jsonl', rows(r.verified, '검증 쌍')); fs.writeFileSync(pre + '-hold.jsonl', rows(r.hold, '보류'))
     fs.appendFileSync(pre + '-stats.jsonl', JSON.stringify({ at: new Date().toISOString(), judge_ver: PAIR_VER, upto: Math.min(i + B, all.length), ...r.stats }) + '\n')
     console.log(JSON.stringify(r.stats))
+    if (stopped()) { console.log('멈춤', stopped()); process.exitCode = { 'limit-30m': 3, cap: 4, deadline: 5 }[stopped()] ?? 0; break }
   }
 }
 if (cmd === 'chief-export') {

@@ -1,0 +1,256 @@
+# v71fe — v71fd 단계 D 전량(이어서 E 전량)을 노트북 없이 돌린다. 수동 시작, 안 끝났으면 스스로 다음 실행을 건다.
+#
+# ⛔ 이 리포는 공개다. 원문·인용·카드 내용은 비공개 Supabase 버킷(v71fd-de-private, 서비스 키로만 읽힘)에만 둔다.
+#    - 아티팩트·actions/cache 쓰지 않는다(공개 리포 아티팩트는 남이 받을 수 있고, 포크 PR 이 캐시를 읽을 수 있다).
+#    - 원문은 $RUNNER_TEMP/h 아래에만 받는다(체크아웃 폴더 밖, 커밋 단계 없음).
+#    - node 출력은 러너 안의 파일로 보내고, 공개 로그에는 허용 목록 줄(건수·종류·해시)만 grep 으로 통과시킨다.
+# LLM 인증 = 기존 CLAUDE_CODE_OAUTH_TOKEN(구독, column-review·nightly-extract 와 같은 방식). ANTHROPIC_API_KEY 는 넣지 않는다.
+#   lib.mjs 가 자식 claude 프로세스 env 에서 SUPABASE_*·NEXT_PUBLIC_*·ANTHROPIC_* 를 지운다(도구·MCP 도 끔).
+# 비용 상한 V71FD_DE_CAP=300(USD) = PC 장부 + 조각 장부 전부 합산(lib.mjs spent).
+# 끄기: 리포 변수 V71FD_DE_STOP=1 → 다음 plan 에서 멈춘다. 되돌리기: 이 파일을 지우는 커밋 revert.
+# 야간(UTC 17~22시 = KST 02~07시) 판정·수집 작업과 같은 구독 한도를 쓰므로 그 시간엔 조각 1·2 가 쉬고 조각 0 만 돈다.
+
+name: v71fd D·E full (private bucket)
+
+on:
+  workflow_dispatch:
+    inputs:
+      chain: { description: '자동 이어 실행 횟수(사람이 시작할 땐 0)', default: '0' }
+      prev_d_left: { description: '직전 실행 시작 때 남은 D(진척 없음 판정용, 사람은 비움)', default: '' }
+      prev_e_left: { description: '직전 실행 시작 때 남은 E', default: '' }
+      shards: { description: '조각 수 1~3', default: '3' }
+      conc: { description: '조각당 동시 호출', default: '2' }
+
+concurrency:
+  group: v71fd-d-full
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  V71FD_DE_CAP: '300'
+  CLI_VERSION: 2.1.251
+  S: scripts/v71fd-de
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      phase: ${{ steps.p.outputs.phase }}
+      n: ${{ steps.p.outputs.n }}
+      matrix: ${{ steps.p.outputs.matrix }}
+      d_left: ${{ steps.p.outputs.d_left }}
+      e_left: ${{ steps.p.outputs.e_left }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: p
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          V71FD_DE_STOP: ${{ vars.V71FD_DE_STOP }}
+          CHAIN: ${{ inputs.chain }}
+          PREV_D_LEFT: ${{ inputs.prev_d_left }}
+          PREV_E_LEFT: ${{ inputs.prev_e_left }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          export V71FD_HOME=$RUNNER_TEMP/h/
+          node $S/store.mjs pull plan
+          node $S/store.mjs plan | tee -a "$GITHUB_OUTPUT"
+
+  d:
+    needs: plan
+    if: needs.plan.outputs.phase == 'D'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      K: ${{ matrix.shard }}
+      SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.n }}
+      V71FD_TAG: .shard-${{ matrix.shard }}
+      V71FD_PAUSE_UTC: ${{ matrix.shard != 0 && '17-22' || '' }}
+      CLAUDE_BIN: claude
+      CONC: ${{ inputs.conc }}
+      V71FD_MIN_FREE_MB: '1024'   # 러너 16GB — 여유 1GB 아래면 새 호출 대기
+      V71FD_CONC2_MB: '2048'      # 둘째 동시 호출은 여유 2GB 이상일 때
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Claude CLI + 인증 확인
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          test -n "$CLAUDE_CODE_OAUTH_TOKEN" || { echo '인증 없음(CLAUDE_CODE_OAUTH_TOKEN) — 멈춤'; exit 2; }
+          npm i -g @anthropic-ai/claude-code@$CLI_VERSION >/dev/null 2>&1
+          claude --version
+      - name: 묶음 받기(sha256 대조)
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          H=$RUNNER_TEMP/h/
+          echo "V71FD_HOME=$H" >> "$GITHUB_ENV"
+          echo "V71FD_POOL=${H}sa-private/v71fd/freeze/card_pool_v2.c6e9f9b891c9afa6.jsonl" >> "$GITHUB_ENV"
+          echo "O=${H}sa-private/v71fd/de/" >> "$GITHUB_ENV"
+          V71FD_HOME=$H node $S/store.mjs pull all
+      - run: node $S/d.mjs selftest && node $S/store.mjs selftest
+      - name: 추출(order-1 → 2 → 3, 10분마다 중간 저장)
+        timeout-minutes: 335
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          set +e
+          # 새 건은 시작 300분 뒤부터 안 집는다(진행 중 호출 마무리 + 최종 저장 여유).
+          export V71FD_DEADLINE=$(( ($(date +%s) + 300 * 60) * 1000 ))
+          # 이미 한 id 는 건너뛴다: PC 결과 + 다른 조각 결과(조각 수가 바뀌어도 중복 없음). 쓰기는 내 조각 파일 하나에만.
+          export V71FD_SKIP=$(ls "$O"d-full*.jsonl 2>/dev/null | grep -v "shard-$K\.jsonl" | paste -sd, -)
+          ( while sleep 600; do node $S/store.mjs push-out ".shard-$K" >/dev/null 2>&1 && echo "중간 저장 $(date -u +%H:%M)Z $(wc -l < "${O}d-full.shard-$K.jsonl" 2>/dev/null || echo 0)장"; done ) &
+          UP=$!
+          rc=0
+          for i in 1 2 3; do
+            node $S/d.mjs extract "${O}order-$i.json" "${O}d-full.shard-$K.jsonl" haiku > >(tee -a "$RUNNER_TEMP/log.txt" | grep -E --line-buffered '^(D extract d-v[0-9]+ haiku: 카드 [0-9]+ 이야기 [0-9]+ \(이미 [0-9]+\)|끝 [0-9]+ 원문 없음 카드 [0-9]+ 멈춤 [a-z0-9-]+|실패 [0-9]+ [a-z]+)$') 2>&1
+            rc=$?
+            echo "order-$i 종료코드 $rc"
+            [ $rc -ne 0 ] && break
+          done
+          kill $UP 2>/dev/null
+          echo "{\"run_id\":\"$GITHUB_RUN_ID\",\"rc\":$rc}" > "${O}halt.shard-$K.json"
+          exit 0
+      - name: 최종 저장
+        if: always()
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          test -d "$O" || exit 0
+          node $S/store.mjs push-out ".shard-$K"
+          echo "조각 $K 결과 $(wc -l < "${O}d-full.shard-$K.jsonl" 2>/dev/null || echo 0)장"
+
+  e:
+    needs: plan
+    if: needs.plan.outputs.phase == 'E'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      V71FD_TAG: .e
+      CLAUDE_BIN: claude
+      CONC: ${{ inputs.conc }}
+      V71FD_MIN_FREE_MB: '1024'
+      V71FD_CONC2_MB: '2048'
+      OUTS: .e,d-full.jsonl,review-full,e-full-
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Claude CLI + 인증 확인
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          test -n "$CLAUDE_CODE_OAUTH_TOKEN" || { echo '인증 없음(CLAUDE_CODE_OAUTH_TOKEN) — 멈춤'; exit 2; }
+          npm i -g @anthropic-ai/claude-code@$CLI_VERSION >/dev/null 2>&1
+          claude --version
+      - name: 묶음 받기(sha256 대조)
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          H=$RUNNER_TEMP/h/
+          echo "V71FD_HOME=$H" >> "$GITHUB_ENV"
+          echo "V71FD_POOL=${H}sa-private/v71fd/freeze/card_pool_v2.c6e9f9b891c9afa6.jsonl" >> "$GITHUB_ENV"
+          echo "O=${H}sa-private/v71fd/de/" >> "$GITHUB_ENV"
+          V71FD_HOME=$H node $S/store.mjs pull all
+      - run: node $S/d.mjs selftest && node $S/e.mjs selftest && node $S/store.mjs selftest
+      - name: 합치기 → Opus 50장 검수 → E 두 모델 전량(pj-v4)
+        timeout-minutes: 335
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          set +e
+          export V71FD_DEADLINE=$(( ($(date +%s) + 300 * 60) * 1000 ))
+          # 숫자·영문 키만 있는 JSON 줄과 멈춤 줄만 공개 로그로
+          SAFE='^([][{}",:. a-z_0-9-]*|합침 [0-9]+ 파일 [0-9]+|멈춤 [a-z0-9-]+|실패 [0-9]+ [a-z]+)$'
+          node $S/store.mjs merge 2>&1 | grep -E "$SAFE"
+          node $S/store.mjs push-out d-full.jsonl >/dev/null
+          ( while sleep 600; do node $S/store.mjs push-out "$OUTS" >/dev/null 2>&1 && echo "중간 저장 $(date -u +%H:%M)Z"; done ) &
+          UP=$!
+          node $S/d.mjs review "${O}d-full.jsonl" "${O}review-full-opus.jsonl" 50 > >(tee -a "$RUNNER_TEMP/log.txt" | grep -E --line-buffered "$SAFE") 2>&1
+          echo "검수 종료코드 $?"
+          # 두 모델 모두 통과 = 검증 쌍, 엇갈림 = 보류(12/16 남헌 결정). d_* 칸은 합친 D 결과에서 붙인다.
+          D_FILE="${O}d-full.jsonl" node $S/e.mjs pairs-both "${O}pairs-v2pool.jsonl" "${O}e-full" > >(tee -a "$RUNNER_TEMP/log.txt" | grep -E --line-buffered "$SAFE") 2>&1
+          rc=$?
+          echo "E 종료코드 $rc"
+          kill $UP 2>/dev/null
+          echo "{\"run_id\":\"$GITHUB_RUN_ID\",\"rc\":$rc}" > "${O}halt.e.json"
+          exit 0
+      - name: 최종 저장
+        if: always()
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          test -d "$O" || exit 0
+          node $S/store.mjs push-out "$OUTS"
+
+  next:
+    needs: [plan, d, e]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: write   # 자기 자신을 다음 실행으로 거는 데만(gh workflow run)
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: a
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          PHASE: ${{ needs.plan.outputs.phase }}
+          D_LEFT: ${{ needs.plan.outputs.d_left }}
+          E_LEFT: ${{ needs.plan.outputs.e_left }}
+        run: |
+          export V71FD_HOME=$RUNNER_TEMP/h/
+          node $S/store.mjs pull plan
+          node $S/store.mjs after | tee -a "$GITHUB_OUTPUT"
+          if [ "$PHASE" = done ]; then echo "report=$(node $S/store.mjs report)" >> "$GITHUB_OUTPUT"; fi
+      - name: Notion 일일 상태 로그 한 줄
+        env:
+          NOTION_API_TOKEN: ${{ secrets.NOTION_API_TOKEN }}
+          LINE: ${{ steps.a.outputs.line }}
+          REPORT: ${{ steps.a.outputs.report }}
+          PHASE: ${{ needs.plan.outputs.phase }}
+        run: |
+          D=$(node -e "console.log(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))")
+          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ -n "$REPORT" ]; then DONE="v71fd D·E 전량 끝. $LINE"; NEXT="최종 집계(칸별 채움%·scene·stage·검수·검증/보류 쌍·비용): $REPORT"
+          else DONE="v71fd D·E Actions 실행($PHASE). $LINE"; NEXT="다음 실행이 이어서 돈다. 결과는 비공개 버킷 v71fd-de-private/out/"; fi
+          node scripts/notion-status-log.mjs --track CTO --date "$D" --title "$D-CTO-v71fe-r${GITHUB_RUN_NUMBER}" --done "$DONE" --next "$NEXT" --note "v71fe $URL" || echo 'Notion 기록 실패(실행은 계속)'
+      - name: 다음 실행 걸기
+        if: steps.a.outputs.dispatch == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLEEP: ${{ steps.a.outputs.sleep }}
+        run: |
+          [ "${SLEEP:-0}" -gt 0 ] && { echo "사용 한도로 멈춘 조각이 있어 ${SLEEP}초 쉼"; sleep "$SLEEP"; }
+          gh workflow run v71fd-d-full.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f chain=$(( ${{ inputs.chain }} + 1 )) \
+            -f prev_d_left='${{ steps.a.outputs.prev_d_left }}' -f prev_e_left='${{ steps.a.outputs.prev_e_left }}' \
+            -f shards='${{ inputs.shards }}' -f conc='${{ inputs.conc }}'
+          echo "다음 실행 걸었음(chain $(( ${{ inputs.chain }} + 1 )))"

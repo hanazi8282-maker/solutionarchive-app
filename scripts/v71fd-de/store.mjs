@@ -93,7 +93,7 @@ export function report() {
 }
 
 // 이번 실행에서 할 일. 진척 없음(직전 실행 시작 때와 남은 수가 같음)이면 그 단계는 더 돌려도 안 줄어드는 것(원문 없음·모델이 id 를 빠뜨림)으로 보고 넘어간다.
-export function decide(st, { stop = false, chain = 0, maxChain = 30, prevD = '', prevE = '', shards = 3 } = {}) {
+export function decide(st, { stop = false, chain = 0, maxChain = 8, prevD = '', prevE = '', shards = 3 } = {}) {
   const n = Math.max(1, Math.min(3, Number(shards) || 3)), base = { n, matrix: JSON.stringify([...Array(n).keys()]), d_left: st.d_left, e_left: st.e_left ?? 0 }
   if (stop) return { ...base, phase: 'done', why: 'stopped' }
   if (chain >= maxChain) return { ...base, phase: 'done', why: 'chain-max' }
@@ -103,9 +103,10 @@ export function decide(st, { stop = false, chain = 0, maxChain = 30, prevD = '',
 }
 // 실행이 끝난 뒤: 다음 실행을 걸지. rcs = 이번 실행 조각·E 의 종료 코드(3 = 사용 한도 30분 연속, 4 = 비용 상한).
 // 한도로 멈췄으면 1시간 쉬고 다시 걸되 "진척 없음" 판정은 하지 않는다(prev 비움).
-export function after({ phase, d_left, e_left }, rcs) {
+export function after({ phase, d_left, e_left, now_left = null, usd = 0, cap = 300 }, rcs) {
   if (phase === 'done') return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'done' }
-  if (rcs.includes(4)) return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'cap' }
+  if (phase !== 'done' && now_left != null && Number(now_left) >= Number(phase === 'D' ? d_left : e_left)) return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'no-new' } // 남헌 12/17: 새 결과 0장이면 연쇄 중단
+  if (rcs.includes(4) || Number(usd) >= Number(cap)) return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'cap' }
   if (rcs.includes(3)) return { dispatch: true, sleep: 3600, prev_d_left: '', prev_e_left: '', why: 'limit' }
   return { dispatch: true, sleep: 0, prev_d_left: phase === 'D' ? String(d_left) : '', prev_e_left: phase === 'E' ? String(e_left) : '', why: 'more' }
 }
@@ -117,7 +118,7 @@ if (cmd === 'plan') console.log(kv(decide(status(), { stop: E.V71FD_DE_STOP === 
 if (cmd === 'after') {
   // 이번 실행(GITHUB_RUN_ID)이 남긴 halt*.json 의 종료 코드만 본다
   const rcs = fs.readdirSync(OUT).filter((f) => /^halt.*\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(OUT + f, 'utf8'))).filter((h) => String(h.run_id) === String(E.GITHUB_RUN_ID)).map((h) => Number(h.rc))
-  const st = status(), a = after({ phase: E.PHASE, d_left: E.D_LEFT, e_left: E.E_LEFT }, rcs)
+  const st = status(), a = after({ phase: E.PHASE, d_left: E.D_LEFT, e_left: E.E_LEFT, now_left: E.PHASE === 'D' ? st.d_left : st.e_left, usd: st.usd, cap: E.V71FD_DE_CAP || 300 }, rcs)
   const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? '예(1시간 뒤, 한도)' : '예') : '아니오(' + a.why + ')'}`
   console.log(kv({ ...a, line }))
 }
@@ -182,9 +183,9 @@ if (cmd === 'selftest') {
   const st = (d, e) => ({ d_left: d, e_left: e })
   assert.equal(decide(st(100, 1864)).phase, 'D'); assert.equal(decide(st(100, 1864), { prevD: '100' }).phase, 'E') // D 진척 없음 → E
   assert.equal(decide(st(0, 1864)).phase, 'E'); assert.equal(decide(st(0, 5), { prevE: '5' }).phase, 'done'); assert.equal(decide(st(0, 0)).why, 'complete')
-  assert.equal(decide(st(100, 1864), { stop: true }).phase, 'done'); assert.equal(decide(st(100, 1864), { chain: 30 }).phase, 'done'); assert.equal(decide(st(1, 1), { shards: '1' }).matrix, '[0]')
+  assert.equal(decide(st(100, 1864), { stop: true }).phase, 'done'); assert.equal(decide(st(100, 1864), { chain: 8 }).phase, 'done'); assert.equal(decide(st(100, 1864), { chain: 7 }).phase, 'D'); assert.equal(decide(st(1, 1), { shards: '1' }).matrix, '[0]')
   assert.deepEqual(after({ phase: 'D', d_left: 100 }, [5, 0, 5]), { dispatch: true, sleep: 0, prev_d_left: '100', prev_e_left: '', why: 'more' })
   assert.equal(after({ phase: 'D', d_left: 100 }, [3, 5]).sleep, 3600); assert.equal(after({ phase: 'D', d_left: 100 }, [3]).prev_d_left, '')
-  assert.equal(after({ phase: 'E', e_left: 9 }, [4]).dispatch, false); assert.equal(after({ phase: 'done' }, []).dispatch, false)
+  assert.equal(after({ phase: 'E', e_left: 9 }, [4]).dispatch, false); assert.equal(after({ phase: 'D', d_left: 100, now_left: 100 }, []).why, 'no-new'); assert.equal(after({ phase: 'D', d_left: 100, now_left: 90, usd: 300 }, []).why, 'cap'); assert.equal(after({ phase: 'D', d_left: 100, now_left: 90 }, [3]).sleep, 3600); assert.equal(after({ phase: 'done' }, []).dispatch, false)
   console.log('selftest ok')
 }

@@ -1,0 +1,102 @@
+{
+  "slug": "kozmos-chrome-extension-sole-store-channel-repeated-takedowns-shutdown",
+  "brand_name": "Kozmos",
+  "market": "SaaS · 크롬 확장 프로그램(새 탭 북마크) 구독 서비스(1인 창업)",
+  "geo": "글로벌",
+  "business_model": "SAAS",
+  "buyer_type": "B2C",
+  "purchase_frequency": "REPEAT",
+  "price_band": "LOW",
+  "bottleneck": "DISTRIBUTION",
+  "reader_problem": "MAKE_BUT_NO_MONEY",
+  "outcome_status": "shutdown",
+  "period_start": "2017-01-01",
+  "period_end": "2020-05-22",
+  "summary": "Kozmos 는 크롬 브라우저의 새 탭 화면을 북마크 정리 화면으로 바꿔 주는 확장 프로그램이다. 터키 출신 개발자 Azer Koçulu 가 혼자 2017년에 시작했고, 무료로 쓰다가 클라우드 동기화를 쓰려면 돈을 내는 구독이었다(월 $4.99, 중국 매체 보도). 창업자 글에 따르면 2018년부터 크롬 웹스토어(구글의 확장 프로그램 장터)가 정책 위반이라며 삭제 경고를 자동으로 보냈다. 그때마다 이의를 제기하면 구글 쪽이 오판이었다고 인정했지만 같은 일이 되풀이됐고, 2020년 초 어느 시점에 이유도 통보도 없이 확장 프로그램이 내려갔다. 창업자는 다시 올려도 또 내려갈 것이고 그 싸움을 이어갈 여력이 없다며 2020년 5월 22일 폐업을 알렸다. 가입자 수·매출은 글에 없어 확인 불가다. 이 사례의 핵심은 제품 품질이 아니라 고객에게 닿는 유일한 문이 남의 장터 하나였다는 점이다. 창업자 1인칭 출처는 폐업 글 1건이고, 페이지는 도구 요약으로 읽었다(원문 직접 대조 아님). 소프트웨어 판매 채널 중 하나(스토어)에 100% 기댄 1인 구독 서비스가 어떻게 끝나는지 보여 주는 실패 사례이며, 구글 쪽 입장은 어디에서도 확인하지 못했다.",
+  "tags": ["saas", "solo-founder", "chrome-extension", "platform-dependency", "app-store-takedown", "single-channel", "shutdown"],
+  "researched_by": "claude-code",
+  "moves": [
+    {
+      "lever": "CHANNEL",
+      "claim": "고객에게 제품을 전하는 길이 크롬 웹스토어 하나였다. 2018년부터 자동 삭제 경고가 반복됐고, 그때마다 이의 제기로 풀었지만 되풀이됐다. 2020년 초 이유·통보 없이 확장 프로그램이 내려가자 창업자는 재등록하지 않고 폐업을 택했다. 창업자는 '구글 크롬 마켓플레이스 봇을 따라갈 자원이 없다'고 적었다. 스토어 밖에서 고객에게 직접 닿을 길이 있었는지, 구글이 왜 내렸는지(실제 정책 위반 여부)는 글에서 확인할 수 없다. 이 사례는 한 곳의 장터에 100% 기댄 채널이 얼마나 쉽게 끊기는지를 보여 줄 뿐, 다른 채널로 옮겼다면 살았을지는 증명하지 못한다",
+      "transfer_note": "내 제품이 고객에게 닿는 통로(앱스토어·마켓플레이스·플랫폼 계정)가 1곳뿐이면, 오늘 그 통로를 거치지 않고 고객 전원에게 연락할 수 있는지 확인해라. 안 되면 내 서비스 안에 이메일 칸을 열고, 내려가면 보낼 안내 메일 초안 한 통을 써 둬라.",
+      "preconditions": "고객이 가입하거나 결제할 때 이메일 등 연락처를 남기는 곳이 내 쪽(내 사이트·내 결제 시스템)에 있어야 한다. 이 사례의 Kozmos 는 동기화용 계정이 있었지만, 그 연락처로 고객에게 직접 안내를 보냈는지는 글에서 확인하지 못했다.",
+      "outcome_direction": "negative",
+      "metric_name": null,
+      "metric_before": null,
+      "metric_after": null,
+      "metric_unit": null,
+      "observed_period_start": "2018-01-01",
+      "observed_period_end": "2020-05-22",
+      "voc_inputs": []
+    },
+    {
+      "lever": "OPERATIONS",
+      "claim": "폐업을 정한 뒤 창업자는 유료 고객 환불을 진행하고, 남은 사용자가 북마크를 내려받아 백업할 시간을 두고 서비스를 닫겠다고 밝혔다(창업자 글, 2020년 2월부터 환불 시작·무료 모드로 운영). 중국 매체는 사용자들이 몇 달째 환불을 요구해 왔다고 전했다(창업자 글에는 이 부분이 같은 내용으로 확인되지 않아 2차 주장). 문을 닫는 순간에도 고객 데이터를 돌려줄 길을 마련한 점은 이 사례의 남는 행동이지만, 이것이 사업을 살리지는 못했다",
+      "transfer_note": "내 서비스에서 고객이 자기 데이터를 통째로 내려받는 버튼이 있는지 오늘 확인해라. 없으면 CSV 파일 하나로 내보내는 기능을 이번 주 할 일 목록 맨 위에 올려라.",
+      "preconditions": "고객이 서비스에 쌓은 데이터(북마크·기록 등)가 내 서버에 있어야 한다. 내보낼 형식(CSV 등)을 내가 정할 수 있어야 한다. Kozmos 의 구체적 내보내기 형식은 확인하지 못했다.",
+      "outcome_direction": "mixed",
+      "metric_name": null,
+      "metric_before": null,
+      "metric_after": null,
+      "metric_unit": null,
+      "observed_period_start": "2020-02-01",
+      "observed_period_end": "2020-05-22",
+      "voc_inputs": []
+    }
+  ],
+  "evidence": [
+    {
+      "move": 0,
+      "url": "https://azerkoculu.com/posts/why-am-i-shutting-down-kozmos",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": "2020-05-22",
+      "snippet": "창업자 폐업 글: 구글 크롬 확장팀의 반복 삭제 경고, 이유·통보 없는 삭제. 재등록 대신 폐업 선택(도구 요약으로 읽음).",
+      "supports_claim": "크롬 웹스토어 단일 경로, 2018년부터의 반복 경고, 통보 없는 삭제, 재등록 대신 폐업 선택(창업자 1인칭, 구글 입장은 없음)",
+      "supports_metric": false,
+      "observation_key": "kozmos-founder-post-2020-05-22-takedowns-shutdown"
+    },
+    {
+      "move": 0,
+      "url": "https://www.qbitai.com/2020/05/14710.html",
+      "source_tier": "secondary",
+      "is_self_reported": false,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": null,
+      "snippet": "중국 매체: 2018년부터 자동 삭제 경고가 이어졌고 월 $4.99 구독. 창업자 주장을 구글 확인 없이 전달(게시일은 URL 상 2020년 5월).",
+      "supports_claim": "삭제 경고 시작 시점(2018)과 월 $4.99 구독가. 창업자 글을 받아쓴 보도라 같은 관측이며 구글 측 확인은 없음",
+      "supports_metric": false,
+      "observation_key": "kozmos-founder-post-2020-05-22-takedowns-shutdown"
+    },
+    {
+      "move": 1,
+      "url": "https://azerkoculu.com/posts/why-am-i-shutting-down-kozmos",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": "2020-05-22",
+      "snippet": "창업자 글: 2020년 2월 환불 시작·무료 모드 운영, 남은 사용자가 북마크를 백업할 시간 안내 후 종료(도구 요약으로 읽음).",
+      "supports_claim": "환불과 데이터 백업 안내 후 종료(창업자 1인칭; 환불 시작 시점은 도구 요약 기준이라 원문 대조 필요)",
+      "supports_metric": false,
+      "observation_key": "kozmos-founder-post-2020-05-22-refunds-backup"
+    },
+    {
+      "move": 1,
+      "url": "https://www.qbitai.com/2020/05/14710.html",
+      "source_tier": "secondary",
+      "is_self_reported": false,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": null,
+      "snippet": "중국 매체: 사용자가 몇 달째 환불을 요구, 창업자는 남은 사용자의 북마크 백업 후 종료한다고 전함.",
+      "supports_claim": "환불 요구가 몇 달 이어졌고 백업 후 종료한다는 보도(창업자 글 재전달, 환불 시작 월은 창업자 글 요약과 표현이 다름)",
+      "supports_metric": false,
+      "observation_key": "kozmos-founder-post-2020-05-22-refunds-backup"
+    }
+  ]
+}

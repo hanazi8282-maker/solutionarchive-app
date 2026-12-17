@@ -88,11 +88,11 @@ jobs:
           O=${V71FD_HOME}sa-private/v71fd/de/
           export V71FD_POOL=${V71FD_HOME}sa-private/v71fd/freeze/card_pool_v2.c6e9f9b891c9afa6.jsonl
           node -e 'const fs=require("fs"),o=JSON.parse(fs.readFileSync(process.argv[1]+"order-1.json","utf8"));fs.writeFileSync(process.argv[1]+"ab-ids.json",JSON.stringify({ids:o.ids.slice(2000,2008)}))' "$O"
-          sum() { node -e 'const fs=require("fs"),[l,d]=process.argv.slice(1);const r=fs.existsSync(l)?fs.readFileSync(l,"utf8").split("\n").filter(Boolean).map(x=>JSON.parse(x)):[];const rows=fs.existsSync(d)?fs.readFileSync(d,"utf8").split("\n").filter(Boolean).map(x=>JSON.parse(x)):[];const F=["goal","method","result","industry","size","context","why","works_if","fails_if","stage","scene"];console.log("calls",r.length,"usd",r.reduce((a,x)=>a+(x.usd||0),0).toFixed(4),"rows",rows.length,"filled",F.map(f=>f+":"+rows.filter(x=>x[f]).length).join(" "))' "$1" "$2"; }
+          sum() { node -e 'const fs=require("fs"),[l,d]=process.argv.slice(1);const r=fs.existsSync(l)?fs.readFileSync(l,"utf8").split("\n").filter(Boolean).map(x=>JSON.parse(x)):[];const rows=fs.existsSync(d)?fs.readFileSync(d,"utf8").split("\n").filter(Boolean).map(x=>JSON.parse(x)):[];const F=["goal","method","result","industry","size","context","why","works_if","fails_if","stage","scene"];const T={};for(const x of r)for(const [m,u] of Object.entries(x.tok||{})){const t=(T[m]??=[0,0,0,0,0]);u.forEach((v,i)=>t[i]+=v||0)}console.log("tok[in,out,cacheR,cacheW,usd]",JSON.stringify(Object.fromEntries(Object.entries(T).map(([m,t])=>[m,t.map((v,i)=>i<4?Math.round(v):+v.toFixed(3))]))),"turns",r.map(x=>x.turns).join(","));console.log("calls",r.length,"usd",r.reduce((a,x)=>a+(x.usd||0),0).toFixed(4),"rows",rows.length,"filled",F.map(f=>f+":"+rows.filter(x=>x[f]).length).join(" "))' "$1" "$2"; }
           t=$(date +%s); V71FD_TAG=.abA node $S/d.mjs extract ${O}ab-ids.json ${O}abA.jsonl haiku > /dev/null 2>&1 || true
           echo "A 기본: $(( $(date +%s) - t ))초 $(sum ${O}ledger.abA.jsonl ${O}abA.jsonl)"
-          t=$(date +%s); MAX_THINKING_TOKENS=0 V71FD_TAG=.abB node $S/d.mjs extract ${O}ab-ids.json ${O}abB.jsonl haiku > /dev/null 2>&1 || true
-          echo "B 생각 끔(MAX_THINKING_TOKENS=0): $(( $(date +%s) - t ))초 $(sum ${O}ledger.abB.jsonl ${O}abB.jsonl)"
+          t=$(date +%s); V71FD_EFFORT=low V71FD_TAG=.abB node $S/d.mjs extract ${O}ab-ids.json ${O}abB.jsonl haiku > /dev/null 2>&1 || true
+          echo "B effort low: $(( $(date +%s) - t ))초 $(sum ${O}ledger.abB.jsonl ${O}abB.jsonl)"
 
   plan:
     if: inputs.diag != '1'

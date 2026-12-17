@@ -76,7 +76,7 @@ export async function llm(o) {
 function llm0({ model, system, user, stage, unit, timeoutMs = 900000 }) {
   if (spent() >= CAP) throw new Error('비용 상한 도달 ' + CAP)
   return new Promise((resolve, reject) => {
-    const p = spawn(CLAUDE_BIN, ['-p', '--model', model, '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--system-prompt', system], { cwd: OUT, env })
+    const p = spawn(CLAUDE_BIN, ['-p', '--model', model, '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--setting-sources', '', ...(process.env.V71FD_EFFORT ? ['--effort', process.env.V71FD_EFFORT] : []), '--system-prompt', system], { cwd: OUT, env })
     let out = '', err = ''
     const t = setTimeout(() => p.kill(), timeoutMs)
     p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d))
@@ -84,7 +84,7 @@ function llm0({ model, system, user, stage, unit, timeoutMs = 900000 }) {
     p.on('close', (code) => {
       clearTimeout(t)
       let j; try { j = JSON.parse(out) } catch { return reject(new Error(`exit ${code} ${err.slice(0, 300)} ${out.slice(0, 300)}`)) }
-      fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), stage, unit, usd: j.total_cost_usd, model }) + '\n')
+      fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), stage, unit, usd: j.total_cost_usd, model, turns: j.num_turns, tok: j.modelUsage && Object.fromEntries(Object.entries(j.modelUsage).map(([m, u]) => [m, [u.inputTokens, u.outputTokens, u.cacheReadInputTokens, u.cacheCreationInputTokens, u.costUSD]])) }) + '\n') // tok = 모델별 [입력, 출력, 캐시 읽기, 캐시 쓰기, 비용] — 12/17 비용 진단용
       if (j.is_error) return reject(new Error(String(j.result).slice(0, 300)))
       resolve(j.result)
     })

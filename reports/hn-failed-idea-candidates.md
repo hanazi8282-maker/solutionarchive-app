@@ -675,3 +675,15 @@
 - 작성일: 2026-12-16
 
 > Why not shut down all the labs and make sure noone has access to such apocalyptic power. We shut down countries trying to make nukes. Why not shut down Dario who openly says AI is dangerous and then continues to build it.
+
+## HN 50936851
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=50936851
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-17 UTC)
+- 스레드: Allstate has been attacked almost continuously by AI tools
+- 작성자: Forgeties79
+- 작성일: 2026-12-17
+
+> Well the reason I bring up social media is literally everybody interacted with it, we all learned about the harm that was doing, and we sort of… Dragged our feet anyway. I would never say it was the first or anything like that, just a very obvious test we failed. The fact that Mark Zuckerberg just just keeps chugging along doing what he’s doing is plenty of evidence of that. We just do not care about societal harm if the money is too good

@@ -68,23 +68,54 @@ const pick = (v: unknown, list: readonly string[], alias: Record<string, string>
   return list.find((x) => key(x) === k) ?? alias[k] ?? null
 }
 
-export type CaseArgsFix = { ok: true; args: { category: string | null; mechanism: string | null }; changed: string | null } | { ok: false }
+/** 배열·문자열에서 허용 값에 맞는 것 전부(중복 없이, 보낸 순서대로). */
+const pickAll = (v: unknown, list: readonly string[], alias: Record<string, string>): string[] =>
+  [...new Set((Array.isArray(v) ? v : [v]).map((x) => pick(x, list, alias)).filter((x): x is string => x !== null))]
+
+export type CaseArgsFix = { ok: true; args: { category: string | null; mechanism: string | null; mechanisms: string[] }; changed: string | null } | { ok: false }
 
 /** 모델이 낸 search_cases 인자를 허용 목록에 맞춘다. changed = 바꾼 내용(없으면 null). 둘 다 못 맞추면 ok:false. */
 export function fixCaseArgs(args: Record<string, unknown>): CaseArgsFix {
   let category = pick(args.category, CATEGORIES, CATEGORY_ALIAS)
-  let mechanism = pick(args.mechanism, MECHANISMS, MECHANISM_ALIAS)
+  let mechanisms = pickAll(args.mechanism, MECHANISMS, MECHANISM_ALIAS)
   // 칸을 바꿔 넣은 경우 — category 에 메커니즘 값, mechanism 에 분류 값.
-  if (!category && !mechanism) { category = pick(args.mechanism, CATEGORIES, CATEGORY_ALIAS); mechanism = pick(args.category, MECHANISMS, MECHANISM_ALIAS) }
+  if (!category && !mechanisms.length) { category = pick(args.mechanism, CATEGORIES, CATEGORY_ALIAS); mechanisms = pickAll(args.category, MECHANISMS, MECHANISM_ALIAS) }
+  const mechanism = mechanisms[0] ?? null // 기존 case_retrieve(폴백)는 하나만 받는다
   if (!category && !mechanism) return { ok: false }
   const was = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 30) : Array.isArray(v) ? v.filter((x) => typeof x === 'string').join(', ').slice(0, 30) : '')
   const parts: string[] = []
   if (category && was(args.category) !== category) parts.push(`분류 “${was(args.category) || was(args.mechanism)}” → ${category}`)
-  if (mechanism && was(args.mechanism) !== mechanism) parts.push(`방식 “${was(args.mechanism) || was(args.category)}” → ${mechanism}`)
+  if (mechanism && was(args.mechanism) !== mechanisms.join(', ')) parts.push(`방식 “${was(args.mechanism) || was(args.category)}” → ${mechanisms.join(', ')}`)
   // 요청한 값 중 못 맞춘 쪽은 버린다(맞춘 쪽만으로 검색) — 이것도 바꾼 것이므로 알린다.
   if (was(args.category) && !category) parts.push(`분류 “${was(args.category)}” 는 쓰지 않음`)
   if (was(args.mechanism) && !mechanism) parts.push(`방식 “${was(args.mechanism)}” 는 쓰지 않음`)
-  return { ok: true, args: { category, mechanism }, changed: parts.length ? parts.join(', ') : null }
+  return { ok: true, args: { category, mechanism, mechanisms }, changed: parts.length ? parts.join(', ') : null }
+}
+
+/** 질문별 고정 시드(FNV-1a 32비트, 16진수). 같은 질문은 같은 순서, 다른 질문은 다른 순서 — 매번 같은 회사만 나오던 것을 막는다.
+ *  node:crypto 를 안 쓰는 이유: 이 파일은 화면 번들에도 들어간다. */
+export function caseSeed(question: string): string {
+  let h = 0x811c9dc5
+  for (const ch of question.trim()) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(16).padStart(8, '0')
+}
+
+type RpcResult = { data: unknown; error: { code?: string; message: string } | null }
+/** 함수가 아직 없을 때(마이그레이션 미적용) — PostgREST PGRST202 또는 Postgres 42883. 그 밖의 오류는 아니다. */
+export const isMissingRpc = (e: { code?: string; message: string } | null) => !!e && (e.code === 'PGRST202' || e.code === '42883')
+
+/** /ask 사례 검색. 새 함수 case_retrieve_ask(요청 방식 겹침 수 → 등급 → 질문별 섞기)를 먼저 부르고,
+ *  함수가 없을 때만 기존 case_retrieve(등급 → 회사명)로 돌아간다. 다른 오류는 그대로 돌려준다(삼키지 않는다). */
+export async function retrieveAskCases(
+  rpc: (fn: string, params: Record<string, unknown>) => PromiseLike<RpcResult>,
+  args: { category: string | null; mechanism: string | null; mechanisms?: string[] }, seed: string, limit = 6,
+): Promise<RpcResult & { fn: string }> {
+  const mechanisms = args.mechanisms?.length ? args.mechanisms : args.mechanism ? [args.mechanism] : null
+  const r = await rpc('case_retrieve_ask', { p_category: args.category, p_mechanisms: mechanisms, p_outcome: null, p_decision_keyword: null, p_limit: limit, p_seed: seed })
+  if (!isMissingRpc(r.error)) return { ...r, fn: 'case_retrieve_ask' }
+  console.error('[ask] case_retrieve_ask missing; falling back to case_retrieve')
+  const old = await rpc('case_retrieve', { p_category: args.category, p_mechanism: mechanisms?.[0] ?? null, p_outcome: null, p_decision_keyword: null, p_limit: limit })
+  return { ...old, fn: 'case_retrieve' }
 }
 
 export const CASE_ARGS_HINT = `[search_cases 인자 오류: category 는 ${CATEGORIES.join('|')} 중 글자 그대로, mechanism 은 ${MECHANISMS.join('|')} 중 글자 그대로 하나 이상 쓰세요. 서로 다른 목록입니다.]`
@@ -92,6 +123,12 @@ export const CASE_ARGS_HINT = `[search_cases 인자 오류: category 는 ${CATEG
 export const VOC_SIGNALS = ['pain', 'demand', 'objection'] as const
 
 export function validateAskArgs(tool: AskTool, args: Record<string, unknown>): Record<string, unknown> {
+  if (tool === 'search_cases') {
+    // validateToolArgs 는 문자열 하나만 본다 — 여러 방식(mechanisms)은 허용 목록으로 따로 거른다.
+    const base = validateToolArgs(tool, args)
+    const mechanisms = (Array.isArray(args.mechanisms) ? args.mechanisms : []).filter((m): m is string => typeof m === 'string' && (MECHANISMS as readonly string[]).includes(m))
+    return { ...base, mechanisms: mechanisms.length ? mechanisms : base.mechanism ? [base.mechanism] : [] }
+  }
   if (tool !== 'search_voc') return validateToolArgs(tool, args)
   const signal = (VOC_SIGNALS as readonly string[]).includes(args.signal as string) ? (args.signal as string) : null
   const keywords = (Array.isArray(args.keywords) ? args.keywords : [])

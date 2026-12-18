@@ -44,6 +44,8 @@ jobs:
       - run: node scripts/ask-selftest.mjs
       # v71ex: 이용 상태 5가지·설문 검증·발송 제한. 네트워크·DB 없음.
       - run: node scripts/ask-gate-selftest.mjs
+      # v71fd G: 고쳐 쓰기 검사·실행 형식·결론서 구성·응답 링크·고장 지점·마이그(추가 전용). 네트워크·DB 없음.
+      - run: node scripts/v71fd-g-selftest.mjs
       - run: node scripts/lead-selftest.mjs
       - run: node scripts/company-table-selftest.mjs
       # 앱 감사 A(2026-10-12): 소비재 태그 제외·인용 단일 관문·아이디어 URL 비노출·승인 취소.

@@ -687,3 +687,15 @@
 - 작성일: 2026-12-17
 
 > Well the reason I bring up social media is literally everybody interacted with it, we all learned about the harm that was doing, and we sort of… Dragged our feet anyway. I would never say it was the first or anything like that, just a very obvious test we failed. The fact that Mark Zuckerberg just just keeps chugging along doing what he’s doing is plenty of evidence of that. We just do not care about societal harm if the money is too good
+
+## HN 50954064
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=50954064
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-18 UTC)
+- 스레드: Nvidia's Smooth Profit Margins Deserve More Scrutiny
+- 작성자: JumpCrisscross
+- 작성일: 2026-12-18
+
+> > the US anti-open models It’s 2026, and we’ve been through a lot of conspiracy theories, but this has to be one of the dumber ones. To the extent there is truth in it, it’s this: Jensen being defended by the same man vetoing Epstein transparency makes them and everyone they stand with tainted. If open models go down in America, politically, and because of Nvidia, it’s because we failed to create distance between that community and Jensen.

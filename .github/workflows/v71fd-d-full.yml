@@ -6,7 +6,7 @@
 #    - node 출력은 러너 안의 파일로 보내고, 공개 로그에는 허용 목록 줄(건수·종류·해시)만 grep 으로 통과시킨다.
 # LLM 인증 = 기존 CLAUDE_CODE_OAUTH_TOKEN(구독, column-review·nightly-extract 와 같은 방식). ANTHROPIC_API_KEY 는 넣지 않는다.
 #   lib.mjs 가 자식 claude 프로세스 env 에서 SUPABASE_*·NEXT_PUBLIC_*·ANTHROPIC_* 를 지운다(도구·MCP 도 끔).
-# 비용 상한 V71FD_DE_CAP=300(USD) = PC 장부 + 조각 장부 전부 합산(lib.mjs spent).
+# 비용 상한 V71FD_DE_CAP=1800(USD, 남헌 2026-12-18 결정 (가): 설정 그대로 상한만 올림. 300 에서 변경) = PC 장부 + 조각 장부 전부 합산(lib.mjs spent).
 # 끄기: 리포 변수 V71FD_DE_STOP=1 → 다음 plan 에서 멈춘다. 되돌리기: 이 파일을 지우는 커밋 revert.
 # 야간(UTC 17~22시 = KST 02~07시) 판정·수집 작업과 같은 구독 한도를 쓰므로 그 시간엔 조각 1·2 가 쉬고 조각 0 만 돈다.
 
@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 env:
-  V71FD_DE_CAP: '300'
+  V71FD_DE_CAP: '1800'
   CLI_VERSION: 2.1.251
   S: scripts/v71fd-de
 

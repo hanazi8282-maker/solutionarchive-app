@@ -16,7 +16,9 @@ export type Question = {
   unknown?: boolean
 }
 
-export const SURVEY_VERSION = 'v1'
+/** v71fd 단계 B-5 스위치: "지금 가장 풀고 싶은 사업 문제" 1문항(선택 질문 맨 앞). 기본 꺼짐. 빌드 때 값이 박힌다(NEXT_PUBLIC). */
+export const TOP_PROBLEM_ON = process.env.NEXT_PUBLIC_ASK_TOP_PROBLEM === '1'
+export const SURVEY_VERSION = TOP_PROBLEM_ON ? 'v2' : 'v1'
 export const CONSENT_VERSION = 'v1'
 export const ANSWER_LIMIT = 2000
 const NOT_MONTHLY = '월 결제가 아님 (예: 연 12만 원, 건당 5천 원)'
@@ -26,7 +28,7 @@ export const STEP_INTRO = [
     '이 정보로 답변을 귀사 숫자에 맞춰 드립니다. 필수 5문항, 약 2분입니다.',
     "장부를 열어 보실 필요 없습니다. 기억나는 어림값이면 충분하고, 모르는 칸은 '모름'이라고 적어 주세요. 어림값은 답변에서도 어림값으로 다룹니다. 손님의 이름·연락처 같은 개인정보는 적지 말아 주세요.",
   ],
-  ['여기부터는 선택 질문 6개입니다. 모두 건너뛰셔도 서비스를 쓰실 수 있습니다. 답해 주시는 만큼 답변이 귀사에 더 맞아집니다.'],
+  [`여기부터는 선택 질문 ${TOP_PROBLEM_ON ? 7 : 6}개입니다. 모두 건너뛰셔도 서비스를 쓰실 수 있습니다. 답해 주시는 만큼 답변이 귀사에 더 맞아집니다.`],
 ]
 
 export const CONSENT_LINES = [
@@ -42,12 +44,15 @@ export const CONSENT_LINES = [
 export const CONSENT_CHECK = '[필수] 위 내용에 동의합니다'
 export const AGE_CHECK = '[필수] 만 14세 이상입니다'
 
+const TOP_PROBLEM: Question = { key: 'o0', required: false, type: 'textarea', title: '지금 가장 풀고 싶은 사업 문제는 무엇인가요?', desc: '한두 줄이면 됩니다. 앱 오류 같은 기술 문제보다, 손님을 모으거나 결제로 이어지게 하는 일처럼 사업에서 막힌 곳을 적어 주세요. 이 답을 가장 먼저 다룹니다.', placeholder: '예: 무료로 쓰는 분은 느는데 유료로 넘어오는 분이 거의 없습니다' }
+
 export const QUESTIONS: Question[] = [
   { key: 'q1', required: true, type: 'text', title: '회사(서비스) 이름', placeholder: '예: 서비스 이름' },
   { key: 'q2', required: true, type: 'text', unknown: true, title: '지난 한 달 동안 새로 가입한 사람(곳)은 몇 명쯤인가요?', desc: "앱 설치·체험 신청·매장 가입 등 귀사가 '새 손님'으로 세는 기준이면 되고, 어림값이면 됩니다.", placeholder: '예: 지난달 약 1,200명' },
   { key: 'q3', required: true, type: 'text', unknown: true, title: '그중 핵심 기능을 한 번이라도 써 본 사람은 몇 명쯤인가요?', desc: "예: 첫 녹음을 끝낸 사람, 첫 전사를 받은 사람, 마켓 연동을 마친 곳. 정확히 모르면 '절반쯤'처럼 적거나 '모름'이라고 적어 주세요.", placeholder: '예: 약 300명' },
   { key: 'q4', required: true, type: 'text', unknown: true, title: '지난 한 달 동안 새로 유료 결제를 시작한 사람(곳)은 몇 명쯤인가요?', desc: '기존 손님의 재결제는 빼고, 처음 결제한 경우만 세어 주세요.', placeholder: '예: 약 40명' },
   { key: 'q5', required: true, type: 'radio', title: '손님 한 명(한 곳)이 한 달에 내는 돈은 보통 얼마인가요?', desc: '여러 요금제가 있으면 가장 많이 팔리는 요금제 기준으로 골라 주세요.', options: ['1만 원 미만', '1만~3만 원', '3만~10만 원', '10만~30만 원', '30만 원 이상', NOT_MONTHLY], other: NOT_MONTHLY },
+  ...(TOP_PROBLEM_ON ? [TOP_PROBLEM] : []),
   { key: 'o1', required: false, type: 'radio', title: '두 달 전에 결제를 시작한 손님 10명 중, 지금도 결제 중인 사람은 몇 명쯤인가요?', options: ['0~2명', '3~5명', '6~8명', '9~10명', '연 결제·건당 결제라 해당 없음', '모르겠음'] },
   { key: 'o2', required: false, type: 'text', title: '돈을 가장 많이, 오래 내는 손님은 어떤 사람(곳)인가요?', desc: '예: 직원 5명 안팎 카페 사장님. 회사·팀 단위로 사는 곳이 있으면 함께 적어 주세요.', placeholder: '예: 직원 5~10명 식당 사장님' },
   { key: 'o3', required: false, type: 'checkbox', max: 2, title: '새 손님이 가장 많이 오는 곳을 두 군데까지 골라 주세요', options: ['네이버·구글 검색', '앱스토어 검색', '지인 소개·입소문', '유료 광고', 'SNS·콘텐츠', '커뮤니티·카페', '직접 영업', '제휴·마켓 입점', '모르겠음', '기타'], other: '기타' },
@@ -109,13 +114,16 @@ export function splitAnswers(stored: Answers): { answers: Answers; others: Other
 }
 
 const LABEL: Record<string, string> = {
+  o0: '지금 가장 풀고 싶은 사업 문제(가장 먼저 다룰 것)',
   q1: '회사(서비스) 이름', q2: '지난 한 달 새 가입', q3: '그중 핵심 기능 사용', q4: '지난 한 달 새 유료 결제', q5: '손님 1곳의 월 결제액',
   o1: '두 달 전 결제 손님 10명 중 남은 수', o2: '가장 오래·많이 내는 손님', o3: '새 손님이 오는 곳', o4: '그만둔 이유', o5: '최근 3개월 시도와 결과', o6: '4주 안에 가능한 범위',
 }
 
 /** 모델에게 줄 회사 정보 요약. 답한 것만. */
 export function companyContext(answers: Answers): string {
-  return QUESTIONS.flatMap((q) => {
+  // "가장 풀고 싶은 사업 문제"(o0)가 있으면 맨 위
+  const order = [...QUESTIONS.filter((q) => q.key === 'o0'), ...QUESTIONS.filter((q) => q.key !== 'o0')]
+  return order.flatMap((q) => {
     const v = answers[q.key]
     const text = Array.isArray(v) ? v.join(', ') : v
     return text ? [`- ${LABEL[q.key]}: ${text.slice(0, 300)}`] : []

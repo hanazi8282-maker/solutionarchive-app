@@ -699,3 +699,15 @@
 - 작성일: 2026-12-18
 
 > > the US anti-open models It’s 2026, and we’ve been through a lot of conspiracy theories, but this has to be one of the dumber ones. To the extent there is truth in it, it’s this: Jensen being defended by the same man vetoing Epstein transparency makes them and everyone they stand with tainted. If open models go down in America, politically, and because of Nvidia, it’s because we failed to create distance between that community and Jensen.
+
+## HN 50985149
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=50985149
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-21 UTC)
+- 스레드: Unexpected goal drift during use of an internal model
+- 작성자: viraptor
+- 작성일: 2026-12-21
+
+> It likely happened, but it's just a model trained on human texts and undertrained for agentic work LARPing human things. It's just the old meme with extra steps: "AI say you're alive", "I'm alive", "OMG!" An agent followed its rules and got sidetracked because it wasn't trained well. Because it makes a fun story, it got published to people who will get too excited and keep AI in the news cycle again. Consider how they didn't even say in the post "we failed at RL". Instead it's what the model did…

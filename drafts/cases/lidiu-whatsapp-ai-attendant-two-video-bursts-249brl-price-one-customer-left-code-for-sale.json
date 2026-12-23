@@ -1,0 +1,98 @@
+{
+  "slug": "lidiu-whatsapp-ai-attendant-two-video-bursts-249brl-price-one-customer-left-code-for-sale",
+  "brand_name": "Lidiu",
+  "market": "SaaS · 소상공인용 WhatsApp AI 응대 봇(공식 WhatsApp Business API) · 브라질 1인 개발자",
+  "geo": "BR",
+  "business_model": "SAAS",
+  "buyer_type": "B2B",
+  "purchase_frequency": "REPEAT",
+  "price_band": "LOW",
+  "bottleneck": "DISTRIBUTION",
+  "reader_problem": "NO_CHANNEL",
+  "outcome_status": "unknown",
+  "period_start": null,
+  "period_end": null,
+  "summary": "브라질 1인 개발자 André Elias 가 만든 소상공인용 WhatsApp AI 응대 봇(고객 문의 응대·일정 예약·사람 상담원에게 넘기기, Meta 공식 API 사용)의 사후 정리다. 월 R$249 단일 가격. 유입은 YouTube 영상 2개와 LinkedIn 글 1개가 전부였고, 3월 영상(조회 약 2만 4천)이 가입 183건과 신규 고객 2명을 데려왔으며 4월 두 번째 영상 뒤 월 반복 매출(MRR)이 최고 R$2,241 에 닿았다. 생애 누적으로 방문 6,851 → 가입 333 → 카드 등록 체험 38 → 유료 5 였고, 정리 시점에는 유료 고객이 1명 남았다. 창업자 본인의 진단은 '영상 2개와 글 1개로는 성장이 이어지지 않았다, R$249 는 무명 브랜드에게 큰 장벽이었다, 다른 프로젝트로 초점이 옮겨 갔다, 기술이 문제는 아니었다'이고 코드와 운영을 판매에 내놓았다. 이식 가능한 부분은 '영상 한 번이 가입을 만들었는가'와 '그 뒤에도 가입이 이어지는가'를 날짜로 나눠 보는 확인법과, 가격 탓이라는 진단을 바꾸기 전에 체험 후 안 낸 사람에게 먼저 묻는 순서다. 주의: 창업자 영상 원본(YouTube)은 열지 못했고 제3자(CrazyStack) 전사본으로만 읽었다. 제품명 'Lidiu' 는 Skala Blog 요약에만 나오고 전사본에는 이름이 없다. 최고 MRR R$2,241 은 R$249 의 9배인데 생애 유료 5명이라는 퍼널 수치와 맞지 않아(첫 고객이 맞춤 제작 건이라 퍼널 밖일 가능성은 추정일 뿐) 풀리지 않은 불일치로 남긴다.",
+  "tags": ["failure", "saas", "solo", "whatsapp", "ai-wrapper", "distribution", "burst-then-fade", "pricing-self-diagnosis", "brazil", "code-for-sale"],
+  "researched_by": "claude-code",
+  "moves": [
+    {
+      "lever": "CHANNEL",
+      "claim": "창업자가 쓴 유입 경로는 YouTube 영상 2개와 LinkedIn 글 1개뿐이었다. 3월에 올린 영상 하나가 조회 약 2만 4천, 가입 183건, 신규 고객 2명을 가져왔고, 4월 두 번째 영상 뒤 월 반복 매출이 R$2,241 로 최고점을 찍었다. 그러나 전사본은 '영상 2개와 글 1개로는 성장이 이어지지 않았다'고 적고, 누적 방문 6,851 중 가입은 333(약 4.9%)에 그쳤다. 영상을 올린 날 뒤에만 가입이 몰리고 이어서 올릴 다음 영상·글이 없으면 그 채널은 반복 채널이 아니라 일회성이다. 이것은 창업자의 진단과 같은 방향이지만 '영상 사이 기간의 가입이 얼마였는지'는 어느 출처에도 없어 직접 확인하지 못했다. 창업자는 이후 초점을 다른 프로젝트로 옮겼고 코드와 운영을 판매에 내놓았다(제품이 기술적으로 실패한 것은 아니라는 본인 진술).",
+      "transfer_note": "내일 할 일: 지금까지 받은 가입(또는 문의) 목록을 날짜순으로 뽑고, 하루에 몰린 날마다 그 전 3일 안에 내가 올린 글·영상이 무엇인지 옆에 적는다. 몰린 날이 전부 '내가 올린 날 뒤'이고 올리지 않은 주에는 거의 0이면, 달력에 같은 형식의 글·영상을 올릴 날 하나를 이번 주에 잡는다.",
+      "preconditions": "가입 날짜가 남는 도구(가입 목록·결제 내역)와, 이미 올려 본 글·영상이 1개 이상 있어야 한다. 가입이 하루 몇 건 안 되는 초기 단계에서는 '몰림'이 우연과 구분되지 않을 수 있다. 확인한 것: 영상 사이 기간의 가입 수, 영상 조회수·가입 수가 어느 기간인지(2025년으로 읽었으나 전사본 속 연도 표기가 어긋나 있다)는 확인하지 못했다.",
+      "outcome_direction": "negative",
+      "metric_name": "방문→가입 전환율(생애 누적, 방문 6,851 중 가입 333)",
+      "metric_before": null,
+      "metric_after": 4.9,
+      "metric_unit": "%",
+      "observed_period_start": "2025-02-01",
+      "observed_period_end": "2025-08-06",
+      "voc_inputs": []
+    },
+    {
+      "lever": "PRICING",
+      "claim": "월 R$249 단일 가격으로 받았고, 가입 333 중 카드를 넣고 체험을 시작한 사람이 38(약 11%), 그중 유료로 넘어간 사람이 5(약 13%)였다. 창업자는 '무명 브랜드에 R$249 는 대부분에게 큰 장벽이었다'고 진단하고, 다음에는 시장보다 낮은 가격으로 시작해 마찰을 줄이라고 권한다. 다만 이 처방은 시도해 본 결과가 아니라 돌아본 가설이다. Skala Blog 요약은 체험→유료 13% 는 방어 가능한 수치이고 약한 고리는 방문→가입(4.9%)이라고 달리 읽는다. 즉 '가격이 문제였나, 들어오는 사람 수가 문제였나'는 이 자료만으로 가려지지 않는다. 체험 후 안 낸 33명에게 이유를 물어본 기록은 어느 출처에도 없다(없었다는 뜻이 아니라 확인 불가).",
+      "transfer_note": "내일 할 일: 체험을 시작했다가 돈을 안 낸 사람 중 최근 5명에게 '체험은 해보셨는데 결제를 안 하신 가장 큰 이유가 한 줄로 뭔가요?'라고 메일이나 메시지를 보낸다. 가격을 내리기 전에 답이 '가격'인지 '쓸모가 없어서'인지부터 센다.",
+      "preconditions": "체험을 시작했다가 떠난 사람이 최소 5명 있고 그들에게 연락할 수단(메일·번호)이 있어야 한다. 체험 사용자가 한 명도 없는 단계라면 이 무브가 아니라 '첫 고객·유입' 문제가 먼저다. 확인한 것: 창업자가 이 질문을 했는지, 체험 38명의 이탈 사유는 출처에 없어 확인하지 못했다.",
+      "outcome_direction": "negative",
+      "metric_name": "체험 시작→유료 전환율(생애 누적, 체험 38 중 유료 5)",
+      "metric_before": null,
+      "metric_after": 13,
+      "metric_unit": "%",
+      "observed_period_start": "2025-02-01",
+      "observed_period_end": "2025-08-06",
+      "voc_inputs": []
+    }
+  ],
+  "evidence": [
+    {
+      "move": 0,
+      "url": "https://www.crazystack.com.br/2025/meu-micro-saas-deu-ruim",
+      "source_tier": "secondary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "observation_key": "lidiu-founder-video-transcript-2025-08",
+      "published_at": "2025-08-06",
+      "snippet": "(전사본) 3월 영상 24k 조회·가입 183·신규 고객 2, 4월 두 번째 영상 뒤 MRR R$2.241. 영상 2개·LinkedIn 글 1개로 성장 지속 못 함.",
+      "supports_claim": "유입 경로가 영상 2개와 글 1개였고 영상 뒤 가입이 몰렸으며 성장이 이어지지 않았다는 창업자 진술, 최고 MRR"
+    },
+    {
+      "move": 0,
+      "url": "https://skalablog.com/p/how-to-run-a-micro-saas-post-mortem-that-matters/",
+      "source_tier": "secondary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "observation_key": "lidiu-founder-video-transcript-2025-08",
+      "published_at": null,
+      "snippet": "(검색 요약, 본문 열람 불가) 방문 6,851 → 가입 333 → 체험 38 → 유료 5. 333/6,851 은 방어 어려운 수치, 영상 2개에서 비롯.",
+      "supports_claim": "누적 퍼널 수치와 방문→가입이 약한 고리라는 분석"
+    },
+    {
+      "move": 1,
+      "url": "https://www.crazystack.com.br/2025/meu-micro-saas-deu-ruim",
+      "source_tier": "secondary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "observation_key": "lidiu-founder-video-transcript-2025-08",
+      "published_at": "2025-08-06",
+      "snippet": "(전사본) \"R$249 mensais foi uma barreira gigante pra maioria, principalmente sem marca consolidada.\" 낮은 가격으로 시작하라는 처방.",
+      "supports_claim": "R$249 가격을 창업자가 장벽으로 진단했고 낮게 시작하라는 처방을 냈다는 점"
+    },
+    {
+      "move": 1,
+      "url": "https://skalablog.com/p/how-to-run-a-micro-saas-post-mortem-that-matters/",
+      "source_tier": "secondary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "observation_key": "lidiu-founder-video-transcript-2025-08",
+      "published_at": null,
+      "snippet": "(검색 요약, 본문 열람 불가) 체험 38 중 유료 5 = 13%, 가입→체험 11%. 13% 는 방어 가능, 333 가입은 아님.",
+      "supports_claim": "체험→유료 13%, 가입→체험 11%, 약한 고리가 가격이 아니라 유입 쪽이라는 대안 해석"
+    }
+  ]
+}

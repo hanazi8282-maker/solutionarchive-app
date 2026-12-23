@@ -711,3 +711,39 @@
 - 작성일: 2026-12-21
 
 > It likely happened, but it's just a model trained on human texts and undertrained for agentic work LARPing human things. It's just the old meme with extra steps: "AI say you're alive", "I'm alive", "OMG!" An agent followed its rules and got sidetracked because it wasn't trained well. Because it makes a fun story, it got published to people who will get too excited and keep AI in the news cycle again. Consider how they didn't even say in the post "we failed at RL". Instead it's what the model did…
+
+## HN 51019104
+
+- 판정: (미검토)
+- 매칭: `we shut down`
+- 원본: https://news.ycombinator.com/item?id=51019104
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-23 UTC)
+- 스레드: We're probably looking at the end of running “stable versions”
+- 작성자: Louis_Play
+- 작성일: 2026-12-23
+
+> I strongly belive that won't sit well with many people, but I think it will come down to some sort of this sooner or later, there will be pipelines that push every Git release straight to production. Maybe with a Qustion to an Admin with yes / no. 100/100 Security Checks passed. That at some point, there's no in-between stage anymore, it just goes directly live, as sadly as that Sounds. And then, like with SQL, you'd have a migration file that comes with the patch and migrates the SQL database i…
+
+## HN 51016596
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=51016596
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-23 UTC)
+- 스레드: Endometriosis: A cancer-like phenomenon
+- 작성자: lav42
+- 작성일: 2026-12-23
+
+> A patient remembering this from their experience is a clear sign that something is wrong. Given you've had multiple cases, maybe we should look at communication issues or something more constructive than "somehow the client felt like we failed them".
+
+## HN 51026747
+
+- 판정: (미검토)
+- 매칭: `pivoted away from`
+- 원본: https://news.ycombinator.com/item?id=51026747
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-23 UTC)
+- 스레드: We're probably looking at the end of running “stable versions”
+- 작성자: scottyah
+- 작성일: 2026-12-23
+
+> Good thing universities pivoted away from teaching useful things for a career to becoming an expensive glorified camp away from parents years ago. All jokes aside, I think people will be in more need of a structured basic education and demonstrated ability to accomplish long tasks requiring creativity involving teamwork (or at least stakeholders) that are deliverables to your artificial boss (teacher). It will take some adapting for the universities that had been focused on other models, especia…

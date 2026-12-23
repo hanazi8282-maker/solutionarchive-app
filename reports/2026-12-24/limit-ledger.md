@@ -73,3 +73,74 @@
 - LLM 일일 사용(과금 경로 = 2차 판정 Gemini 2783건 × 보수 단가) ≈ $2.50 / 한도 $15 (17%) [추정]
 - 상향 가능 소스(제안만):
   - 없음
+
+<!-- 2026-12-23T20:39Z -->
+[병목 2026-12-24]
+- 앱스토어 N/T/여유: 활성 2 / 필요 210 / 30% 여유 62 · 24h 방문 31 요청 51 신규 618 (exhausted 1059는 재방문 시계 대기 — 활성 0은 정상 휴지 상태)
+- 30% 게이트·동결선 밖 결손(설계 수요 N−gap 중 여유 초과분; 실제 거절 건수는 로그가 없다): 252 (appstore 146 · danawa 7 · googleplay 79 · wordpress_org 20)
+- 등록 속도(24h 새 타깃): 4
+- 요청 예산 사용률(목표 90%↑): appstore 51/50 도달 · googleplay 43/45 근접
+- 구글 플레이: 활성 34 / 동결선 80 · 확대 보류
+- 차단·쿼터 신호(24h): 차단 0 · 쿼터 0
+- 판정 대기 며칠치(L-42): 확인 불가 — 이 스크립트 범위 밖(판정 표 별도)
+
+<!-- 2026-12-23T20:39Z -->
+[재고 게이지 2026-12-24]
+- 수집 연료계: 소비형 appstore 19.6일 · youtube 3.9일 (14일 미만 1/2개) · 순환형 이상 31곳(82cook, bobaedream, brunch, bubble_forum, clien 외) · SLO 0개를 3일 연속
+- 82cook: 순환형(활성 0) · 대기 예약 1 · 다음 자격 2027-01-05T20:06Z · 긴급
+- appstore: 재고 19.6일(활성 2 + 즉시 예약 624) · 대기 예약 435 · 다음 자격 2026-12-24T00:22Z · 경고
+- bobaedream: 순환형(활성 1) · 대기 예약 0 · 경고
+- brunch: 순환형(활성 0) · 대기 예약 0 · 긴급
+- bubble_forum: 순환형(활성 2) · 대기 예약 0 · 경고
+- clien: 순환형(활성 7) · 대기 예약 1 · 다음 자격 2026-12-31T01:49Z · 경고
+- damoang: 순환형(활성 0) · 대기 예약 0 · 긴급
+- dcinside: 순환형(활성 1) · 대기 예약 0 · 정상
+- devto: 순환형(활성 1) · 대기 예약 0 · 경고
+- disquiet: 순환형(활성 0) · 대기 예약 0 · 긴급
+- fmkorea: 순환형(활성 0) · 대기 예약 0 · 긴급
+- frappe_forum: 순환형(활성 0) · 대기 예약 2 · 다음 자격 2026-12-29T05:36Z · 긴급
+- ghost_forum: 순환형(활성 2) · 대기 예약 0 · 경고
+- github_issues: 순환형(활성 41) · 대기 예약 0 · 정상
+- glide_community: 순환형(활성 2) · 대기 예약 0 · 경고
+- googleplay: 순환형(활성 34) · 대기 예약 24 · 다음 자격 2026-12-24T00:38Z · 경고
+- hackernews: 순환형(활성 15) · 대기 예약 7 · 다음 자격 2026-12-24T00:28Z · 경고
+- invoiceninja_forum: 순환형(활성 1) · 대기 예약 0 · 정상
+- itunes_search: 순환형(활성 0) · 대기 예약 0 · 긴급
+- kakao_blog: 순환형(활성 0) · 대기 예약 2 · 다음 자격 2027-01-01T11:47Z · 긴급
+- kakao_cafe: 순환형(활성 0) · 대기 예약 1 · 다음 자격 2027-01-03T05:48Z · 긴급
+- make_community: 순환형(활성 2) · 대기 예약 0 · 경고
+- mautic_forum: 순환형(활성 2) · 대기 예약 0 · 경고
+- n8n_community: 순환형(활성 2) · 대기 예약 0 · 경고
+- obsidian_forum: 순환형(활성 0) · 대기 예약 0 · 긴급
+- okky: 순환형(활성 1) · 대기 예약 0 · 경고
+- retool_community: 순환형(활성 2) · 대기 예약 0 · 경고
+- ruliweb: 순환형(활성 0) · 대기 예약 0 · 긴급
+- shopify_community: 순환형(활성 2) · 대기 예약 0 · 정상
+- softr_community: 순환형(활성 2) · 대기 예약 0 · 경고
+- suitecrm_community: 순환형(활성 2) · 대기 예약 0 · 경고
+- theqoo: 순환형(활성 0) · 대기 예약 0 · 긴급
+- tumblbug: 순환형(활성 0) · 대기 예약 0 · 긴급
+- velog: 순환형(활성 3) · 대기 예약 0 · 경고
+- wordpress_org: 순환형(활성 2) · 대기 예약 3 · 다음 자격 2026-12-27T05:43Z · 경고
+- youtube: 재고 3.9일(활성 23 + 즉시 예약 209) · 대기 예약 232 · 다음 자격 2026-12-23T22:25Z · 경고
+- yozm: 순환형(활성 0) · 대기 예약 0 · 긴급
+- 보충 제안(적용 안 함): 
+  - 82cook: 예약 1개가 간격 대기 중(다음 자격 2027-01-05T20:06:15.388Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - clien: 예약 1개가 간격 대기 중(다음 자격 2026-12-31T01:49:23.090Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - frappe_forum: 예약 2개가 간격 대기 중(다음 자격 2026-12-29T05:36:27.887Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - googleplay: 예약 24개가 간격 대기 중(다음 자격 2026-12-24T00:38:59.132Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - hackernews: 예약 7개가 간격 대기 중(다음 자격 2026-12-24T00:28:56.945Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - kakao_blog: 예약 2개가 간격 대기 중(다음 자격 2027-01-01T11:47:53.058Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - kakao_cafe: 예약 1개가 간격 대기 중(다음 자격 2027-01-03T05:48:48.997Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - wordpress_org: 예약 3개가 간격 대기 중(다음 자격 2026-12-27T05:43:20.143Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - youtube: 예약 232개가 간격 대기 중(다음 자격 2026-12-23T22:25:34.092Z) → 한 단계: TARGET_REVIVE_PER_SOURCE +2 또는 CE_EXP_MAX 지수 −1, 한도 대장 기록·24h 재평가
+  - 새 타깃 필요 22곳 — bobaedream(활성 1), brunch(활성 0), bubble_forum(활성 2), damoang(활성 0), devto(활성 1), disquiet(활성 0), fmkorea(활성 0), ghost_forum(활성 2), glide_community(활성 2), make_community(활성 2), mautic_forum(활성 2), n8n_community(활성 2), obsidian_forum(활성 0), okky(활성 1), retool_community(활성 2), ruliweb(활성 0), softr_community(활성 2), suitecrm_community(활성 2), theqoo(활성 0), tumblbug(활성 0), velog(활성 3), yozm(활성 0): 창문 발굴 대상이 아니다. 새 게시판·타깃 등재(발굴 ⑤·마이그)가 필요, 사람·역할 세션 몫
+
+<!-- 2026-12-23T20:39Z -->
+[한도 재평가 2026-12-24]
+- dcinside 36→18 (2026-12-20T22:09Z, yield-realloc): keep — 요청당 신규 0.8 → 0.9
+- hackernews 458→300 (2026-12-20T22:09Z, yield-realloc): keep — 요청당 신규 3.3 → 3.4
+- okky 127→75 (2026-12-20T22:09Z, yield-realloc): keep — 변경 전 기준 없음, 변경 뒤 요청당 신규 1.4
+- LLM 일일 사용(과금 경로 = 2차 판정 Gemini 2783건 × 보수 단가) ≈ $2.50 / 한도 $15 (17%) [추정]
+- 상향 가능 소스(제안만):
+  - 없음

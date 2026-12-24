@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
-import { HOME, OUT, readJsonl, spent, failCounts, sha } from './lib.mjs'
+import { HOME, OUT, readJsonl, spent, failCounts, sha, LIMIT } from './lib.mjs'
 
 const BUCKET = process.env.V71FD_BUCKET ?? 'v71fd-de-private'
 // 버킷 키 → HOME 기준 자리. lib.mjs 가 읽는 자리와 같다.
@@ -197,6 +197,7 @@ export function errClass(x) {
   const m = String(x.msg ?? '')
   if (x.kind === 'limit') return '1-limit'
   if (x.kind === 'json') return '2-json'
+  if (LIMIT.test(m)) return '1-limit-missed' // 그때 식에 안 걸려 실패로 처리된 한도 문구(12/24 세션 한도)
   if (/ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|socket hang|network|API Error: 5\d\d|Internal server|Bad Gateway|Service Unavailable|api_error|timed? ?out/i.test(m)) return '4-net-server'
   if (/^exit null/.test(m)) return '5-timeout-kill'
   if (/401|403|oauth|unauthori[sz]ed|authenticat|invalid.*token|login|credential/i.test(m)) return '5-auth'

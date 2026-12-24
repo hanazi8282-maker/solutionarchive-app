@@ -34,7 +34,8 @@ const [PA, PB] = (process.env.V71FD_PAUSE_UTC ?? '').split('-').map(Number)
 const paused = () => { const h = new Date().getUTCHours(); return PB > PA && h >= PA && h < PB }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // 사용 한도·과부하 오류는 기다렸다 다시. 30분(V71FD_LIMIT_STOP_MIN) 연속이면 멈춘다.
-export const LIMIT = /limit reached|usage limit|hit your limit|rate.?limit|\b429\b|\b529\b|overloaded/i
+// v71fg-3: 12/24 15:12~15:50Z 오류 2,405줄이 "session·limit·reset" 낱말이 든 구독 세션 한도 문구였는데 이 식에 안 걸려 실패로 처리됐다 → 세션/주간 한도·"limit … reset" 추가
+export const LIMIT = /limit reached|usage limit|hit your limit|rate.?limit|\b429\b|\b529\b|overloaded|(session|weekly|daily|5-hour|hourly) limit|limit.{0,80}reset|reset.{0,80}limit/i
 const LIMIT_STOP = Number(process.env.V71FD_LIMIT_STOP_MIN ?? 30) * 60000
 let limitSince = 0
 // v71fg-3: 한도 문구가 아닌 오류(other·exit)가 성공 없이 BURST 번 이어지면 계통 장애(12/24 15:12Z 세 조각 동시 1,626줄, 5초마다 1건씩 남은 이야기를 다 태움)로 보고

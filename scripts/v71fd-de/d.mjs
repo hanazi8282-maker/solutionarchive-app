@@ -161,5 +161,6 @@ if (cmd === 'selftest') {
   for (const n of [6, 9]) { const p = Array.from({ length: n }, (_, k) => st.filter((x) => inShard(x, k + '/' + n))); assert.equal(p.flat().length, 300); assert.equal(new Set(p.flat()).size, 300); assert.ok(p.every((q) => q.length > 0)) }
   // 공개 로그에는 종류만: 모델 답이 섞인 메시지는 json 으로, 한도 문구는 limit 으로
   assert.equal(errKind('JSON 아님: 429 rate limit 원문'), 'json'); assert.equal(errKind('Claude AI usage limit reached|1734'), 'limit'); assert.equal(errKind('exit 1 API Error: 529 overloaded'), 'limit'); assert.equal(errKind('비용 상한 도달 300'), 'cap')
+  assert.equal(errKind("You've hit your session limit · resets 4pm"), 'limit'); assert.equal(errKind('Limit hit. Resets at 5pm'), 'limit'); assert.equal(errKind('exit 1 something exceeded the 32000 output token maximum'), 'exit')
   console.log('selftest ok')
 }

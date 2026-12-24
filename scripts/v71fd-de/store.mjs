@@ -197,7 +197,7 @@ if (cmd === 'selftest') {
   const st = (d, e) => ({ d_left: d, e_left: e })
   assert.equal(decide(st(100, 1864)).phase, 'D'); assert.equal(decide(st(100, 1864), { prevD: '100' }).phase, 'E') // D 진척 없음 → E
   assert.equal(decide(st(0, 1864)).phase, 'E'); assert.equal(decide(st(0, 5), { prevE: '5' }).phase, 'done'); assert.equal(decide(st(0, 0)).why, 'complete')
-  assert.equal(decide(st(100, 1864), { stop: true }).phase, 'done'); assert.equal(decide(st(100, 1864), { chain: 8 }).phase, 'done'); assert.equal(decide(st(100, 1864), { chain: 7 }).phase, 'D'); assert.equal(decide(st(1, 1), { shards: '1' }).matrix, '[0]')
+  assert.equal(decide(st(100, 1864), { stop: true }).phase, 'done'); assert.equal(decide(st(100, 1864), { chain: 8, maxChain: 8 }).phase, 'done'); assert.equal(decide(st(100, 1864), { chain: 7, maxChain: 8 }).phase, 'D'); assert.equal(decide(st(1, 1), { shards: '1' }).matrix, '[0]')
   assert.deepEqual(after({ phase: 'D', d_left: 100 }, [5, 0, 5]), { dispatch: true, sleep: 0, prev_d_left: '100', prev_e_left: '', why: 'more' })
   assert.equal(after({ phase: 'D', d_left: 100 }, [3, 5]).sleep, 3600); assert.equal(after({ phase: 'D', d_left: 100 }, [3]).prev_d_left, '')
   assert.equal(after({ phase: 'E', e_left: 9 }, [4]).dispatch, false); assert.equal(after({ phase: 'D', d_left: 100, now_left: 100 }, []).why, 'no-new'); assert.equal(after({ phase: 'D', d_left: 100, now_left: 90, usd: 300 }, []).why, 'cap'); assert.equal(after({ phase: 'D', d_left: 100, now_left: 90 }, [3]).sleep, 3600); assert.equal(after({ phase: 'done' }, []).dispatch, false)

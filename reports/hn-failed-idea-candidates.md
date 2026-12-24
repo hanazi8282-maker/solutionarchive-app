@@ -747,3 +747,15 @@
 - 작성일: 2026-12-23
 
 > Good thing universities pivoted away from teaching useful things for a career to becoming an expensive glorified camp away from parents years ago. All jokes aside, I think people will be in more need of a structured basic education and demonstrated ability to accomplish long tasks requiring creativity involving teamwork (or at least stakeholders) that are deliverables to your artificial boss (teacher). It will take some adapting for the universities that had been focused on other models, especia…
+
+## HN 51029791
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=51029791
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-24 UTC)
+- 스레드: Exercise does not cause atrial fibrillation in men, new research suggests
+- 작성자: arpinum
+- 작성일: 2026-12-23
+
+> It was two different studies they tried to pool together that were quite different. The athletes had 15+ years of 10+ hours a week of endurance training, seems like a lot. But also, they excluded any athlete that had a previous AF experience, so it really only says "we failed to detect an association of newly developed AF after 15 years of previous very heavy exercise. we have no data on association with exercise in those first 15 years".

@@ -6,7 +6,7 @@
 // 기존 카드 칸은 건드리지 않는다. 결과는 새 줄(d_* 칸)로만 쓴다. 추론 값은 inf 에 따로, 매칭 점수에 쓰지 않는다.
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-import { OUT, M, NOTICE, sha, readJsonl, llmJson, pool, quoteOk, norm, loadSources, loadEpisodeQuotes, passage, loadPool, stopped, errKind } from './lib.mjs'
+import { OUT, M, NOTICE, sha, readJsonl, llmJson, pool, quoteOk, norm, loadSources, loadEpisodeQuotes, passage, loadPool, stopped, errKind, halt, LIMIT, recordFail, failCounts } from './lib.mjs'
 
 export const FIELDS = ['goal', 'method', 'result', 'industry', 'size', 'context', 'why', 'works_if', 'fails_if']
 export const PROMPT_VER = 'd-v5' // d-v4(Opus 50장): scene 94·works_if 94, 나머지 ≥88, stage 54(근거 있는데 비움 22/23) → d-v5 stage 판단 근거 넓힘(다른 칸 그대로) // d-v3(Opus 50장): scene 80·works_if 84(대부분 원문 있는데 비움) → d-v4 scene 쓰는 순서·비우기 조건·인용 조각 규칙, works_if 찾을 곳, stage 칸 추가 // d-v1(Opus 50장): goal 82·context 84·scene 74 → d-v2(새 표본 50): goal 82·scene 84, 나머지 ≥86 → d-v3 goal 다시 쓰기 단계·scene 메타 서술 금지
@@ -62,6 +62,7 @@ export function check(raw, nt) {
   return d
 }
 
+export const MAX_FAIL = 3 // v71fg-3: 같은 카드 실패 3번이면 재처리에서 건너뛴다(사유는 fails*.jsonl)
 const SALT = process.env.SALT ?? 'v71fd-d|'
 // 조각: SHARD=k/n 이면 이야기 id 해시 % n === k 인 이야기만(같은 이야기의 카드는 한 조각에). 비우면 전부(PC).
 export const inShard = (story, spec = process.env.SHARD) => { if (!spec) return true; const [k, n] = spec.split('/').map(Number); return parseInt(sha('v71fe|' + story).slice(0, 8), 16) % n === k }
@@ -82,13 +83,19 @@ if (cmd === 'extract') {
   const all = loadPool(), want = ids === 'all' ? null : new Set(JSON.parse(fs.readFileSync(ids, 'utf8')).ids)
   // V71FD_SKIP = 쉼표로 이은 다른 결과 파일(PC 의 d-full.jsonl·다른 조각 파일) — 거기 있는 id 도 건너뛴다. 쓰기는 out 하나에만.
   const done = new Set([out, ...(process.env.V71FD_SKIP ?? '').split(',').filter(Boolean)].flatMap((f) => readJsonl(f).map((x) => x.id)))
-  const cards = all.filter((k) => (!want || want.has(k.id)) && !done.has(k.id) && inShard(k.story))
+  // v71fg-3: 실패 기록(fails*.jsonl)이 있는 카드는 본 D 에서 미루고, V71FD_RETRY=1(재처리)일 때만 집는다. 실패 3번이면 재처리에서도 건너뛴다. 지시문·모델·CLI 는 같다.
+  const RETRY = process.env.V71FD_RETRY === '1', fc = failCounts(), pick = (id) => (RETRY ? (fc.get(id) ?? 0) > 0 && fc.get(id) < MAX_FAIL : !fc.has(id))
+  const left = all.filter((k) => (!want || want.has(k.id)) && !done.has(k.id) && inShard(k.story)), cards = left.filter((k) => pick(k.id))
   const src = loadSources(cards), eq = loadEpisodeQuotes(cards)
   const groups = [...cards.reduce((m, k) => (m.get(k.story) ?? m.set(k.story, []).get(k.story)).push(k) && m, new Map()).entries()]
   console.log(`D extract ${PROMPT_VER} ${mk}: 카드 ${cards.length} 이야기 ${groups.length} (이미 ${done.size})`)
+  if (RETRY) { const sk = left.filter((k) => (fc.get(k.id) ?? 0) >= MAX_FAIL); console.log(`재처리 건너뜀 ${sk.length} 미룸 0`) } else console.log(`재처리 건너뜀 0 미룸 ${left.length - cards.length}`)
   let n = 0, miss = 0
   await pool(groups, Number(process.env.CONC ?? 2), async ([story, ks]) => {
-    const s = src.get(story); if (!s) { miss += ks.length; return }
+    const s = src.get(story); if (!s) { miss += ks.length; recordFail(ks.map((k) => k.id), 'nosrc'); return }
+    try { await one(story, ks, s) } catch (e) { if (!halt.why && !/^멈춤/.test(e.message) && !LIMIT.test(e.message)) recordFail(ks.map((k) => k.id), errKind(e.message)); throw e }
+  })
+  async function one(story, ks, s) {
     const quote = (k) => k.quote_orig || eq.get(k.id) || ''
     const text = passage(s.text, ks.map(quote)), nt = norm(s.text)
     const user = `<source title="${String(s.title ?? '').replace(/"/g, "'")}">\n${text}\n</source>\n<cards>\n${ks.map((k, i) => JSON.stringify({ id: 'k' + (i + 1), p: k.p, a: k.a, r: k.r, quote: quote(k) })).join('\n')}\n</cards>`
@@ -96,8 +103,9 @@ if (cmd === 'extract') {
     const got = new Map((j.cards ?? []).map((x) => [x.id, x]))
     const lines = ks.flatMap((k, i) => { const r = got.get('k' + (i + 1)); return r ? [JSON.stringify({ id: k.id, ...check(r, nt), d_model: model, d_prompt: PROMPT_VER, d_at: new Date().toISOString() })] : [] })
     if (lines.length) fs.appendFileSync(out, lines.join('\n') + '\n')
+    recordFail(ks.filter((k, i) => !got.has('k' + (i + 1))).map((k) => k.id), 'omit')
     n += lines.length
-  })
+  }
   const why = stopped()
   console.log('끝', n, '원문 없음 카드', miss, '멈춤', why ?? '-')
   // 3 = 사용 한도 30분 연속, 4 = 비용 상한, 5 = 마감 시각(다음 실행으로). 워크플로가 이 값으로 다음 순서를 건너뛴다.
@@ -149,6 +157,8 @@ if (cmd === 'selftest') {
   const st = Array.from({ length: 300 }, (_, i) => 'story-' + i), parts = [0, 1, 2].map((k) => st.filter((x) => inShard(x, k + '/3')))
   assert.equal(parts.flat().length, 300); assert.equal(new Set(parts.flat()).size, 300); assert.ok(parts.every((p) => p.length > 60))
   assert.equal(inShard('x', ''), true)
+  // v71fg-3: 6·9조각도 겹침·빠짐 없음(조각 수가 바뀌어도 건너뛰기는 id 단위 — done 집합은 모든 d-full*.jsonl 의 id)
+  for (const n of [6, 9]) { const p = Array.from({ length: n }, (_, k) => st.filter((x) => inShard(x, k + '/' + n))); assert.equal(p.flat().length, 300); assert.equal(new Set(p.flat()).size, 300); assert.ok(p.every((q) => q.length > 0)) }
   // 공개 로그에는 종류만: 모델 답이 섞인 메시지는 json 으로, 한도 문구는 limit 으로
   assert.equal(errKind('JSON 아님: 429 rate limit 원문'), 'json'); assert.equal(errKind('Claude AI usage limit reached|1734'), 'limit'); assert.equal(errKind('exit 1 API Error: 529 overloaded'), 'limit'); assert.equal(errKind('비용 상한 도달 300'), 'cap')
   console.log('selftest ok')

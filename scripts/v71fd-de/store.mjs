@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
-import { HOME, OUT, readJsonl, spent } from './lib.mjs'
+import { HOME, OUT, readJsonl, spent, failCounts, sha } from './lib.mjs'
 
 const BUCKET = process.env.V71FD_BUCKET ?? 'v71fd-de-private'
 // 버킷 키 → HOME 기준 자리. lib.mjs 가 읽는 자리와 같다.
@@ -36,7 +36,7 @@ export const IN = {
 }
 export const ORDERS = [1, 2, 3].map((k) => `in/order-${k}.json`)
 // out/ 에 올리는 결과 파일 = OUT 바로 아래 이 이름들(원문 묶음은 여기 안 걸린다)
-export const isResult = (f) => /^(d-full(\.shard-\d+)?\.jsonl|ledger.*\.jsonl|errors.*\.jsonl|review-full-opus(\.acc\.json|\.jsonl)|e-full-.*\.jsonl|halt.*\.json|cli-decision\.json)$/.test(f)
+export const isResult = (f) => /^(d-full(\.shard-\d+)?\.jsonl|ledger.*\.jsonl|errors.*\.jsonl|review-full-opus(\.acc\.json|\.jsonl)|e-full-.*\.jsonl|halt.*\.json|cli-decision\.json|fails.*\.jsonl|speed\.jsonl)$/.test(f)
 const local = (rel) => HOME + rel
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex')
 
@@ -74,7 +74,9 @@ export function status() {
   const pairs = fs.existsSync(OUT + 'pairs-v2pool.jsonl') ? readJsonl(OUT + 'pairs-v2pool.jsonl').map((p) => p.pair_id) : []
   const S = new Set(readJsonl(OUT + 'e-full-sonnet.jsonl').map((x) => x.pair_id)), O = new Set(readJsonl(OUT + 'e-full-opus.jsonl').map((x) => x.pair_id))
   const errs = fs.readdirSync(OUT).filter((f) => /^errors.*\.jsonl$/.test(f)).reduce((s, f) => s + readJsonl(OUT + f).length, 0)
-  return { total, done: total - left.reduce((a, b) => a + b, 0), d_left: left.reduce((a, b) => a + b, 0), d_left_by_order: left, shards, reviewed: fs.existsSync(OUT + 'review-full-opus.acc.json'), e_total: pairs.length, e_left: pairs.length ? pairs.filter((id) => !(S.has(id) && O.has(id))).length : null, errors: errs, usd: Math.round(spent() * 100) / 100 }
+  // v71fg-3: 빈 카드 = 본 D 남음(실패 기록 없음) / 재처리 남음(실패 1~2번) / 건너뜀(3번 이상)
+  const fc = failCounts(), empty = [...new Set(orders.flat())].filter((id) => !done.has(id)), fresh_left = empty.filter((id) => !fc.has(id)).length, skipped = empty.filter((id) => (fc.get(id) ?? 0) >= 3).length
+  return { fresh_left, retry_left: empty.length - fresh_left - skipped, skipped, total, done: total - left.reduce((a, b) => a + b, 0), d_left: left.reduce((a, b) => a + b, 0), d_left_by_order: left, shards, reviewed: fs.existsSync(OUT + 'review-full-opus.acc.json'), e_total: pairs.length, e_left: pairs.length ? pairs.filter((id) => !(S.has(id) && O.has(id))).length : null, errors: errs, usd: Math.round(spent() * 100) / 100 }
 }
 
 export function mergeRows(files) {
@@ -93,18 +95,24 @@ export function report() {
 }
 
 // 이번 실행에서 할 일. 진척 없음(직전 실행 시작 때와 남은 수가 같음)이면 그 단계는 더 돌려도 안 줄어드는 것(원문 없음·모델이 id 를 빠뜨림)으로 보고 넘어간다.
-export function decide(st, { stop = false, chain = 0, maxChain = Number(process.env.V71FD_MAX_CHAIN || 8), prevD = '', prevE = '', shards = 3 } = {}) {
-  const n = Math.max(1, Math.min(3, Number(shards) || 3)), base = { n, matrix: JSON.stringify([...Array(n).keys()]), d_left: st.d_left, e_left: st.e_left ?? 0 }
+// v71fg-3: 조각 1~9(id 해시 % n 은 이야기 단위, 건너뛰기·합치기는 id 단위라 n 이 바뀌어도 중복·누락 없음 — selftest). shards='auto' 면 auto(=pickShards 결과)를 쓴다.
+export function decide(st, { stop = false, chain = 0, maxChain = Number(process.env.V71FD_MAX_CHAIN || 8), prevD = '', prevE = '', shards = 3, auto = null } = {}) {
+  const n = Math.max(1, Math.min(9, (shards === 'auto' ? auto?.n : Number(shards)) || 3)), base = { n, matrix: JSON.stringify([...Array(n).keys()]), d_left: st.d_left, e_left: st.e_left ?? 0, retry: '', shards_why: shards === 'auto' ? auto?.why ?? '-' : 'fixed' }
   if (stop) return { ...base, phase: 'done', why: 'stopped' }
   if (chain >= maxChain) return { ...base, phase: 'done', why: 'chain-max' }
-  if (st.d_left > 0 && String(st.d_left) !== String(prevD)) return { ...base, phase: 'D', why: 'd-left' }
+  if (st.d_left > 0 && String(st.d_left) !== String(prevD)) {
+    if ((st.fresh_left ?? st.d_left) > 0) return { ...base, phase: 'D', why: 'd-left' }
+    if (st.retry_left > 0) return { ...base, phase: 'D', retry: '1', why: 'd-retry' } // 본 D 가 다 끝난 뒤에만 재처리
+  }
   if (st.e_left > 0 && String(st.e_left) !== String(prevE)) return { ...base, phase: 'E', why: st.d_left > 0 ? 'd-stalled' : 'd-done' }
   return { ...base, phase: 'done', why: st.d_left > 0 || st.e_left > 0 ? 'stalled' : 'complete' }
 }
 // 실행이 끝난 뒤: 다음 실행을 걸지. rcs = 이번 실행 조각·E 의 종료 코드(3 = 사용 한도 30분 연속, 4 = 비용 상한).
 // 한도로 멈췄으면 1시간 쉬고 다시 걸되 "진척 없음" 판정은 하지 않는다(prev 비움).
-export function after({ phase, d_left, e_left, now_left = null, usd = 0, cap = 300 }, rcs) {
+export function after({ phase, d_left, e_left, now_left = null, usd = 0, cap = 300, exhausted = false }, rcs) {
   if (phase === 'done') return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'done' }
+  // v71fg-3: D 새 결과 0장이어도 본 D·재처리가 다 끝났으면(남은 건 원문 없음·3번 실패) 연쇄를 멈추지 않고 E 로 넘긴다(다음 plan 이 prev_d_left 같음 → E, cli 게이트 거침)
+  if (phase === 'D' && exhausted && now_left != null && Number(now_left) >= Number(d_left)) return { dispatch: true, sleep: 0, prev_d_left: String(now_left), prev_e_left: '', why: 'd-exhausted' }
   if (phase !== 'done' && now_left != null && Number(now_left) >= Number(phase === 'D' ? d_left : e_left)) return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'no-new' } // 남헌 12/17: 새 결과 0장이면 연쇄 중단
   if (rcs.includes(4) || Number(usd) >= Number(cap)) return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'cap' }
   if (rcs.includes(3)) return { dispatch: true, sleep: 3600, prev_d_left: '', prev_e_left: '', why: 'limit' }
@@ -139,19 +147,98 @@ export function cliVerdict(a, b, { oldV, newV, tol = 2 }) {
   return { version: fillOk && costOk ? newV : oldV, prev: oldV, fillOk, costOk, out_tok_ratio: r == null ? null : Math.round(r * 100) / 100,
     hypothesis: r == null ? '판정 불가' : r <= 0.7 ? '맞음(출력 토큰 30% 이상 감소)' : r >= 0.9 ? '틀림(출력 토큰 차이 10% 미만)' : '부분(출력 토큰 10~30% 감소)' }
 }
+// v71fg-3 속도 측정: 실행 창 [t0,t1) 의 낮 시간(UTC 17~22시 야간 휴식 제외) 정시 버킷마다 카드·한도 오류·전체 오류 줄 → 중앙값(일시 장애 한 시간에 안 흔들림).
+const NIGHT = (h) => h >= 17 && h < 22, HR = 3600000
+export function speedRow({ n, t0, t1, run_id = '' }, dRows, errs, ledger, { activeOnly = false } = {}) {
+  const a = Math.ceil(Date.parse(t0) / HR) * HR, b = Math.floor(Date.parse(t1) / HR) * HR, B = []
+  for (let h = a; h + HR <= b; h += HR) if (!NIGHT(new Date(h).getUTCHours())) B.push({ h, cards: 0, limit: 0, errs: 0 })
+  const at = (t) => { const x = Date.parse(t); return B.find((k) => x >= k.h && x < k.h + HR) }
+  for (const x of dRows) { const k = x.d_at && at(x.d_at); if (k) k.cards++ }
+  for (const x of errs) { const k = x.at && at(x.at); if (k) { k.errs++; if (x.kind === 'limit') k.limit++ } }
+  const use = activeOnly ? B.filter((k) => k.cards > 0) : B, med = (f) => { const v = use.map(f).sort((p, q) => p - q); return v.length ? v[v.length >> 1] : null }
+  const lo = Date.parse(t0), hi = Date.parse(t1), inWin = (t) => { const x = Date.parse(t); return x >= lo && x < hi }
+  const cn = dRows.filter((x) => x.d_at && inWin(x.d_at)).length, usd = ledger.filter((x) => /^D-extract/.test(x.stage ?? '') && x.at && inWin(x.at)).reduce((s, x) => s + (Number(x.usd) || 0), 0)
+  return { run_id, n: Number(n), t0, t1, hours: use.length, cards_h: med((k) => k.cards), limit_h: med((k) => k.limit), err_h: med((k) => k.errs), cards: cn, usd_card: cn ? Math.round((usd / cn) * 10000) / 10000 : null }
+}
+// 조각 수 사다리 3 → 6 → 9. 첫 auto = 6(시험). 직전 실행이 한 칸 아래 기준보다 한도 오류/시간 또는 오류 줄/시간이 1.5배+2 를 넘으면 한 칸 내리고 그 칸은 다시 안 올린다.
+// 기준 3조각 = speed 줄에 3이 없으면 base3(첫 측정 전 24시간 중 카드가 나온 낮 시간만). 측정 불가(낮 시간 0)면 그대로.
+// ponytail: 문턱 1.5배+2 는 손으로 정한 값. 한 칸 내린 뒤 다시 올리려면 speed.jsonl 을 지우거나 리포 변수 V71FD_SHARDS 로 고정.
+export const worse = (r, b) => !!(b && b.hours && r.hours) && (r.limit_h > b.limit_h * 1.5 + 2 || r.err_h > b.err_h * 1.5 + 2)
+export function pickShards(rows, base3) {
+  const L = [3, 6, 9], last = rows.at(-1)
+  if (!last) return { n: 6, why: 'first-test-6' }
+  const ref = (n) => rows.findLast((r) => r.n === n) ?? (n === 3 ? base3 : null)
+  const bad = new Set(rows.filter((r) => L.indexOf(r.n) > 0 && worse(r, ref(L[L.indexOf(r.n) - 1]))).map((r) => r.n))
+  const i = Math.max(0, L.indexOf(last.n))
+  if (!last.hours) return { n: L[i], why: 'no-day-hours-stay' }
+  if (i > 0 && worse(last, ref(L[i - 1]))) return { n: L[i - 1], why: 'worse-than-' + L[i - 1] + '-down' }
+  if (L[i + 1] && !bad.has(L[i + 1])) return { n: L[i + 1], why: 'ok-up-' + L[i + 1] }
+  return { n: L[i], why: 'stay' }
+}
 const kv = (o) => Object.entries(o).map(([k, v]) => `${k}=${v}`).join('\n')
 
 const [cmd, arg] = process.argv.slice(2)
 const E = process.env
-if (cmd === 'plan') console.log(kv(decide(status(), { stop: E.V71FD_DE_STOP === '1', chain: Number(E.CHAIN || 0), prevD: E.PREV_D_LEFT ?? '', prevE: E.PREV_E_LEFT ?? '', shards: E.SHARDS })))
+const allOf = (re) => fs.readdirSync(OUT).filter((f) => re.test(f)).flatMap((f) => readJsonl(OUT + f))
+const dAll = () => mergeRows(fs.readdirSync(OUT).filter((f) => /^d-full(\.shard-\d+)?\.jsonl$/.test(f)).map((f) => OUT + f))
+function autoShards() {
+  const rows = readJsonl(OUT + 'speed.jsonl').filter((r) => !r.retry), t = rows[0]?.t0 ?? new Date().toISOString()
+  const base3 = rows.some((r) => r.n === 3) ? null : speedRow({ n: 3, t0: new Date(Date.parse(t) - 24 * HR).toISOString(), t1: t }, dAll(), allOf(/^errors.*\.jsonl$/), allOf(/^ledger.*\.jsonl$/), { activeOnly: true })
+  return { ...pickShards(rows, base3), base3, last: rows.at(-1) ?? null }
+}
+if (cmd === 'plan') {
+  const auto = E.SHARDS === 'auto' ? autoShards() : null
+  if (auto) console.error('조각 판정', JSON.stringify({ n: auto.n, why: auto.why, last: auto.last, base3: auto.base3 })) // 숫자만(공개 로그)
+  console.log(kv(decide(status(), { stop: E.V71FD_DE_STOP === '1', chain: Number(E.CHAIN || 0), prevD: E.PREV_D_LEFT ?? '', prevE: E.PREV_E_LEFT ?? '', shards: E.SHARDS, auto })))
+}
+// v71fg-3 오류 줄 분류(숫자만, 메시지 원문은 안 찍는다 — json 줄엔 모델 답 조각이 들어 있다).
+// ① 한도(재시도로 회복) ② 모델 출력 파싱 ③ 같은 이야기 반복 실패(가로지르는 집계) ④ 네트워크·서버·GitHub ⑤ 그 밖(세부 종류 이름만).
+export function errClass(x) {
+  const m = String(x.msg ?? '')
+  if (x.kind === 'limit') return '1-limit'
+  if (x.kind === 'json') return '2-json'
+  if (/ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|socket hang|network|API Error: 5\d\d|Internal server|Bad Gateway|Service Unavailable|api_error|timed? ?out/i.test(m)) return '4-net-server'
+  if (/^exit null/.test(m)) return '5-timeout-kill'
+  if (/401|403|oauth|unauthori[sz]ed|authenticat|invalid.*token|login|credential/i.test(m)) return '5-auth'
+  if (/credit|balance|billing|spend|payment/i.test(m)) return '5-billing'
+  if (/limit|quota|exceed|too many/i.test(m)) return '5-limit-like-unmatched'
+  if (/prompt is too long|context|too many tokens|max_tokens/i.test(m)) return '5-too-long'
+  if (x.kind === 'halt' || x.kind === 'cap') return '5-' + x.kind
+  if (/^exit /.test(m)) return '5-exit-' + (m.match(/^exit (\S+)/)?.[1] ?? '?')
+  return m.trim() === '' || m === 'undefined' ? '5-empty' : '5-other'
+}
+if (cmd === 'errs') {
+  const pool = readJsonl(HOME + IN['in/card_pool_v2.c6e9f9b891c9afa6.jsonl']), d = new Set(dAll().map((x) => x.id)), ord = new Set([1, 2, 3].flatMap((k) => JSON.parse(fs.readFileSync(OUT + `order-${k}.json`, 'utf8')).ids))
+  const byStory = new Map(); for (const k of pool) if (ord.has(k.id)) (byStory.get(k.story) ?? byStory.set(k.story, []).get(k.story)).push(k.id)
+  const h = (s) => sha(s).slice(0, 12), unitStory = new Map([...byStory.keys()].map((s) => [h(s.slice(0, 60)), s])), idx = new Set(Array.from({ length: 20000 }, (_, i) => h(String(i))))
+  const errs = allOf(/^errors.*\.jsonl$/), cls = {}, rec = { recovered: 0, empty: 0, unmappable: 0 }, byDay = {}, perStory = new Map()
+  for (const x of errs) {
+    const c = errClass(x), day = (x.at ?? '').slice(0, 13); cls[c] = (cls[c] ?? 0) + 1; (byDay[day] ??= {})[c] = (byDay[day][c] ?? 0) + 1
+    const s = unitStory.get(x.unit)
+    if (!s) { rec.unmappable++; continue }
+    if (c !== '1-limit') perStory.set(s, (perStory.get(s) ?? 0) + 1)
+    rec[byStory.get(s).every((id) => d.has(id)) ? 'recovered' : 'empty']++
+  }
+  const top = Object.fromEntries(Object.entries(byDay).sort((a, b) => Object.values(b[1]).reduce((p, q) => p + q, 0) - Object.values(a[1]).reduce((p, q) => p + q, 0)).slice(0, 8))
+  const empty = [...ord].filter((id) => !d.has(id)), poolIds = new Set(pool.map((k) => k.id))
+  // 빈 카드 중 D 장부에 이야기 호출 기록이 있는 것(답은 왔는데 카드가 안 생김 = 실패·누락) / 없는 것(아직 안 집음 또는 답 없이 실패)
+  const called = new Set(allOf(/^ledger.*\.jsonl$/).filter((x) => /^D-extract/.test(x.stage ?? '')).map((x) => x.unit)), storyOf = new Map(pool.map((k) => [k.id, k.story]))
+  const emptyCalled = empty.filter((id) => called.has(storyOf.get(id)?.slice(0, 60))).length
+  const repeat = [...perStory.values()].filter((v) => v >= 2).length
+  console.log(JSON.stringify({ lines: errs.length, by_class: cls, by_kind: errs.reduce((m, x) => ((m[x.kind] = (m[x.kind] ?? 0) + 1), m), {}), line_state: rec, stories_repeat_fail_ge2: repeat, top_hours: top,
+    cards: { order_total: ord.size, done: ord.size - empty.length, empty: empty.length, empty_not_in_pool: empty.filter((id) => !poolIds.has(id)).length, empty_story_called: emptyCalled, empty_story_not_called: empty.length - emptyCalled }, fails_records: allOf(/^fails.*\.jsonl$/).length }))
+}
 if (cmd === 'after') {
   // 이번 실행(GITHUB_RUN_ID)이 남긴 halt*.json 의 종료 코드만 본다
   const rcs = fs.readdirSync(OUT).filter((f) => /^halt.*\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(OUT + f, 'utf8'))).filter((h) => String(h.run_id) === String(E.GITHUB_RUN_ID)).map((h) => Number(h.rc))
-  const st = status(), a = after({ phase: E.PHASE, d_left: E.D_LEFT, e_left: E.E_LEFT, now_left: E.PHASE === 'D' ? st.d_left : st.e_left, usd: st.usd, cap: E.V71FD_DE_CAP || 300 }, rcs)
+  const st = status(), a = after({ phase: E.PHASE, d_left: E.D_LEFT, e_left: E.E_LEFT, now_left: E.PHASE === 'D' ? st.d_left : st.e_left, usd: st.usd, cap: E.V71FD_DE_CAP || 300, exhausted: st.fresh_left === 0 && st.retry_left === 0 }, rcs)
   const ledger = fs.readdirSync(OUT).filter((f) => /^ledger.*\.jsonl$/.test(f)).flatMap((f) => readJsonl(OUT + f))
   const dRows = mergeRows(fs.readdirSync(OUT).filter((f) => /^d-full(\.shard-\d+)?\.jsonl$/.test(f)).map((f) => OUT + f)), u = unitCost(ledger, dRows, E.RUN_T0 || '')
   const cost = ` · D 장당 평균 $${u.avg} · 이번 실행 ${u.run_n}장 장당 $${u.run_avg ?? '-'}(직전 1,000장 $${u.prev_avg ?? '-'})${u.flag ? ' · ⚠ 이번 장당 단가가 직전 1,000장 평균의 2배 초과(멈추지 않음, 보고용)' : ''}`
-  const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? '예(1시간 뒤, 한도)' : '예') : '아니오(' + a.why + ')'}` + cost
+  // v71fg-3: D 실행마다 속도 한 줄(speed.jsonl, next 잡이 올림) — 다음 plan 의 조각 수 판정 근거
+  const sp = E.PHASE === 'D' && E.RUN_T0 ? speedRow({ n: E.N || 3, t0: E.RUN_T0, t1: new Date().toISOString(), run_id: E.GITHUB_RUN_ID ?? '' }, dRows, allOf(/^errors.*\.jsonl$/), ledger) : null
+  if (sp) fs.appendFileSync(OUT + 'speed.jsonl', JSON.stringify({ ...sp, retry: E.RETRY || '' }) + '\n')
+  const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 빈 카드: 본 D 남음 ${st.fresh_left} / 재처리 남음 ${st.retry_left} / 3번 실패 건너뜀 ${st.skipped} ·${sp ? ` 조각 ${sp.n}${E.RETRY ? '(재처리)' : ''} 낮 시간 ${sp.hours}h 중앙값 카드 ${sp.cards_h}/h 한도 오류 ${sp.limit_h}/h 오류 줄 ${sp.err_h}/h 장당 $${sp.usd_card} ·` : ''} 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? '예(1시간 뒤, 한도)' : '예') : '아니오(' + a.why + ')'}` + cost
   // v71fg-2: D 끝 시점 한 줄에 칸별 검수(첫 E 실행이 검수한다)와 E 에 쓴 CLI 버전
   const acc = fs.existsSync(OUT + 'review-full-opus.acc.json') ? JSON.parse(fs.readFileSync(OUT + 'review-full-opus.acc.json', 'utf8')) : null
   const cd = fs.existsSync(OUT + 'cli-decision.json') ? JSON.parse(fs.readFileSync(OUT + 'cli-decision.json', 'utf8')) : null
@@ -246,5 +333,22 @@ if (cmd === 'selftest') {
   assert.equal(cliVerdict(ca, cliSummary([], []), o).version, '2.1.251') // B 실패
   assert.equal(cliVerdict(ca, cliSummary(L(0.2, 1000, 4), R(6, 8)), o).version, '2.1.251'); assert.match(cliVerdict(ca, cliSummary(L(0.2, 1000, 4), R(6, 8)), o).hypothesis, /^틀림/) // 비용 그대로
   assert.ok(isResult('cli-decision.json'))
+  // v71fg-3: 조각 1~9, 재처리는 본 D 끝난 뒤, 다 끝나면 E 로 넘김, 사다리 3→6→9·되돌리기, 오류 분류
+  for (const f of ['fails.shard-7.jsonl', 'speed.jsonl', 'd-full.shard-8.jsonl']) assert.ok(isResult(f), f)
+  assert.equal(decide(st(1, 1), { shards: '9' }).matrix, '[0,1,2,3,4,5,6,7,8]'); assert.equal(decide(st(1, 1), { shards: '12' }).n, 9); assert.equal(decide(st(1, 1), { shards: 'auto', auto: { n: 6, why: 't' } }).n, 6); assert.equal(decide(st(1, 1), { shards: 'auto' }).n, 3)
+  const S = (d, f, r) => ({ d_left: d, fresh_left: f, retry_left: r, e_left: 9 })
+  assert.equal(decide(S(10, 4, 3)).retry, ''); assert.equal(decide(S(10, 0, 3)).retry, '1'); assert.equal(decide(S(10, 0, 0)).phase, 'E'); assert.equal(decide(S(10, 0, 3), { prevD: '10' }).phase, 'E')
+  assert.deepEqual(after({ phase: 'D', d_left: 10, now_left: 10, exhausted: true }, []), { dispatch: true, sleep: 0, prev_d_left: '10', prev_e_left: '', why: 'd-exhausted' }); assert.equal(after({ phase: 'D', d_left: 10, now_left: 10, exhausted: false }, []).why, 'no-new')
+  assert.equal(decide(S(10, 0, 0), { prevD: '10' }).phase, 'E')
+  const row = (n, limit_h, err_h, hours = 3) => ({ n, limit_h, err_h, hours }), b3 = row(3, 2, 4)
+  assert.equal(pickShards([], b3).n, 6); assert.equal(pickShards([row(6, 3, 5)], b3).n, 9); assert.equal(pickShards([row(6, 20, 5)], b3).n, 3); assert.equal(pickShards([row(6, 3, 5), row(9, 30, 5)], b3).n, 6)
+  assert.equal(pickShards([row(6, 3, 5), row(9, 30, 5), row(6, 3, 5)], b3).n, 6) // 9 에서 나빠졌으면 다시 안 올림
+  assert.equal(pickShards([row(6, 3, 5), row(9, 3, 5)], b3).n, 9); assert.equal(pickShards([row(6, 3, 5, 0)], b3).n, 6)
+  // speedRow: 낮 시간 정시 버킷만(17~22시 제외), 중앙값
+  const t0 = '2026-12-24T14:30:00Z', t1 = '2026-12-24T19:10:00Z', D = [...Array(10)].map((_, i) => ({ id: 'a' + i, d_at: '2026-12-24T15:0' + i + ':00Z' })).concat([...Array(4)].map((_, i) => ({ id: 'b' + i, d_at: '2026-12-24T16:1' + i + ':00Z' })), [{ id: 'n', d_at: '2026-12-24T17:30:00Z' }])
+  const sr = speedRow({ n: 6, t0, t1 }, D, [{ at: '2026-12-24T15:10:00Z', kind: 'limit' }, { at: '2026-12-24T16:10:00Z', kind: 'json' }], [{ stage: 'D-extract-d-v5', at: '2026-12-24T15:00:00Z', usd: 1.5 }])
+  assert.equal(sr.hours, 2); assert.equal(sr.cards_h, 10); assert.equal(sr.limit_h, 1); assert.equal(sr.err_h, 1); assert.equal(sr.cards, 15); assert.equal(sr.usd_card, 0.1)
+  assert.equal(errClass({ kind: 'limit' }), '1-limit'); assert.equal(errClass({ kind: 'json', msg: 'JSON 아님: ECONNRESET' }), '2-json'); assert.equal(errClass({ kind: 'other', msg: 'API Error: 500 Internal server error' }), '4-net-server')
+  assert.equal(errClass({ kind: 'exit', msg: 'exit null  ' }), '5-timeout-kill'); assert.equal(errClass({ kind: 'other', msg: 'OAuth token has expired' }), '5-auth'); assert.equal(errClass({ kind: 'other', msg: '' }), '5-empty')
   console.log('selftest ok')
 }

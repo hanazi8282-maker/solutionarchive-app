@@ -37,9 +37,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 export const LIMIT = /limit reached|usage limit|hit your limit|rate.?limit|\b429\b|\b529\b|overloaded/i
 const LIMIT_STOP = Number(process.env.V71FD_LIMIT_STOP_MIN ?? 30) * 60000
 let limitSince = 0
+// v71fg-3: 한도 문구가 아닌 오류(other·exit)가 성공 없이 BURST 번 이어지면 계통 장애(12/24 15:12Z 세 조각 동시 1,626줄, 5초마다 1건씩 남은 이야기를 다 태움)로 보고
+// 한도처럼 기다렸다 같은 건을 다시 부른다. 30분 연속이면 그 조각만 멈춘다(limit-30m). 이야기 하나만 나쁜 경우는 사이에 성공이 끼어 리셋된다.
+let failRun = 0
+const BURST = Number(process.env.V71FD_BURST ?? 3)
 // 로그(공개 리포 Actions)에는 종류만, 자세한 메시지(자른 것)는 비공개 OUT/errors*.jsonl 에만.
 export const errKind = (m) => (/^JSON 아님/.test(m) ? 'json' : /비용 상한/.test(m) ? 'cap' : /^멈춤/.test(m) ? 'halt' : LIMIT.test(m) ? 'limit' : /^exit /.test(m) ? 'exit' : 'other')
 export const logErr = (unit, e) => { fs.appendFileSync(ERRS, JSON.stringify({ at: new Date().toISOString(), unit: sha(String(unit)).slice(0, 12), kind: errKind(e.message), msg: e.message.slice(0, 300) }) + '\n'); return errKind(e.message) }
+// v71fg-3: 카드 단위 실패 기록(비공개 OUT/fails*.jsonl, id·사유 종류만). 3번 쌓인 카드는 재처리에서 건너뛴다(d.mjs). 한도·멈춤은 카드 탓이 아니라 안 센다.
+const FAILS = OUT + 'fails' + TAG + '.jsonl'
+export const recordFail = (ids, why) => { if (ids.length) fs.appendFileSync(FAILS, ids.map((id) => JSON.stringify({ at: new Date().toISOString(), id, why })).join('\n') + '\n') }
+export const failCounts = () => { const c = new Map(); for (const f of fs.readdirSync(OUT).filter((f) => /^fails.*\.jsonl$/.test(f))) for (const x of readJsonl(OUT + f)) c.set(x.id, (c.get(x.id) ?? 0) + 1); return c }
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ANTHROPIC|SUPABASE|NEXT_PUBLIC|CLAUDECODE|CLAUDE_CODE_(?!OAUTH))/.test(k)))
 // 여유 메모리가 V71FD_MIN_FREE_MB(1GB) 아래면 새 호출을 띄우지 않고 기다린다(같은 PC 에서 다른 판정도 돈다).
 const MIN_FREE = Number(process.env.V71FD_MIN_FREE_MB ?? 1024) * 2 ** 20
@@ -63,10 +71,11 @@ export async function llm(o) {
     for (;;) { await waitMem(); if ((slot = takeSlot())) break; await sleep(1000 + Math.random() * 3000) }
     try {
       // 놓은 직후 4초 쉬어 다른 프로세스가 자리를 잡게 한다(같은 프로세스가 독차지하던 문제)
-      try { const r = await llm0(o); limitSince = 0; return r } finally { fs.rmSync(slot, { force: true }); await sleep(4000) }
+      try { const r = await llm0(o); limitSince = 0; failRun = 0; return r } finally { fs.rmSync(slot, { force: true }); await sleep(Number(process.env.V71FD_SLOT_REST_MS ?? 4000)) } // 러너는 프로세스 하나라 짧게(v71fg-3)
     } catch (e) {
       if (/비용 상한/.test(e.message)) halt.why = 'cap'
-      if (!LIMIT.test(e.message)) throw e
+      if (halt.why) throw e
+      if (!LIMIT.test(e.message) && ++failRun <= BURST) throw e
       logErr(o.unit, e); limitSince ||= Date.now()
       if (Date.now() - limitSince >= LIMIT_STOP) { halt.why = 'limit-30m'; throw e }
       await sleep(Number(process.env.V71FD_LIMIT_WAIT_S ?? 120) * 1000)
@@ -100,7 +109,7 @@ export async function llmJson(o) {
 // 두 번째 이후 일꾼은 여유 메모리가 V71FD_CONC2_MB(3GB) 이상일 때만 다음 건을 집는다 → 메모리에 따라 동시 1~n개
 export async function pool(items, n, fn) {
   const out = new Array(items.length), HI = Number(process.env.V71FD_CONC2_MB ?? 3072) * 2 ** 20; let i = 0
-  await Promise.all(Array.from({ length: n }, async (_, w) => { while (i < items.length && !stopped()) { if (paused() || (w > 0 && os.freemem() < HI)) { await sleep(15000); continue } const k = i++; try { out[k] = await fn(items[k], k) } catch (e) { console.error('실패', k, logErr(k, e)); out[k] = null } } }))
+  await Promise.all(Array.from({ length: n }, async (_, w) => { while (i < items.length && !stopped()) { if (paused() || (w > 0 && os.freemem() < HI)) { await sleep(15000); continue } const k = i++; try { out[k] = await fn(items[k], k) } catch (e) { console.error('실패', k, logErr(typeof items[k]?.[0] === 'string' ? items[k][0].slice(0, 60) : k, e)); out[k] = null } } })) // 오류 줄 unit = 이야기(llm 의 한도 줄과 같은 해시), 12/24 까지는 순번 해시라 카드에 못 이었다
   return out
 }
 

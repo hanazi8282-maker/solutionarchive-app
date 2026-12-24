@@ -211,10 +211,20 @@ if (cmd === 'errs') {
   const pool = readJsonl(HOME + IN['in/card_pool_v2.c6e9f9b891c9afa6.jsonl']), d = new Set(dAll().map((x) => x.id)), ord = new Set([1, 2, 3].flatMap((k) => JSON.parse(fs.readFileSync(OUT + `order-${k}.json`, 'utf8')).ids))
   const byStory = new Map(); for (const k of pool) if (ord.has(k.id)) (byStory.get(k.story) ?? byStory.set(k.story, []).get(k.story)).push(k.id)
   const h = (s) => sha(s).slice(0, 12), unitStory = new Map([...byStory.keys()].map((s) => [h(s.slice(0, 60)), s])), idx = new Set(Array.from({ length: 20000 }, (_, i) => h(String(i))))
-  const errs = allOf(/^errors.*\.jsonl$/), cls = {}, rec = { recovered: 0, empty: 0, unmappable: 0 }, byDay = {}, perStory = new Map()
+  // 12/24 까지의 줄은 unit 이 순번 해시라, 같은 꼬리표 장부에서 2초 안에 바로 앞선 호출(llm0 은 is_error 여도 장부를 먼저 쓴다)로 이야기를 잇는다
+  const pre = new Map([...byStory.keys()].map((s) => [s.slice(0, 60), s])), errs = [], kw = {}
+  for (const f of fs.readdirSync(OUT).filter((f) => /^errors.*\.jsonl$/.test(f))) {
+    const L = readJsonl(OUT + 'ledger' + f.slice(6)).map((x) => [Date.parse(x.at), x.unit]).sort((a, b) => a[0] - b[0])
+    for (const x of readJsonl(OUT + f)) {
+      if (!unitStory.has(x.unit) && x.kind !== 'limit') { const t = Date.parse(x.at); let lo = 0, hi = L.length - 1, j = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m][0] <= t) { j = m; lo = m + 1 } else hi = m - 1 } if (j >= 0 && t - L[j][0] <= 2000 && pre.has(L[j][1])) x.story = pre.get(L[j][1]) }
+      for (const w of ['limit', 'quota', 'exceed', 'too many', 'reset', 'weekly', 'session', 'hour', 'extra usage', 'spend', 'context', 'prompt', 'overload', 'capacity', 'opus', 'sonnet', 'haiku', 'model']) if (x.kind === 'other' && String(x.msg ?? '').toLowerCase().includes(w)) kw[w] = (kw[w] ?? 0) + 1 // 정해 둔 낱말이 들어 있는 줄 수만
+      errs.push(x)
+    }
+  }
+  const cls = {}, rec = { recovered: 0, empty: 0, unmappable: 0 }, byDay = {}, perStory = new Map()
   for (const x of errs) {
     const c = errClass(x), day = (x.at ?? '').slice(0, 13); cls[c] = (cls[c] ?? 0) + 1; (byDay[day] ??= {})[c] = (byDay[day][c] ?? 0) + 1
-    const s = unitStory.get(x.unit)
+    const s = x.story ?? unitStory.get(x.unit)
     if (!s) { rec.unmappable++; continue }
     if (c !== '1-limit') perStory.set(s, (perStory.get(s) ?? 0) + 1)
     rec[byStory.get(s).every((id) => d.has(id)) ? 'recovered' : 'empty']++
@@ -225,7 +235,8 @@ if (cmd === 'errs') {
   const called = new Set(allOf(/^ledger.*\.jsonl$/).filter((x) => /^D-extract/.test(x.stage ?? '')).map((x) => x.unit)), storyOf = new Map(pool.map((k) => [k.id, k.story]))
   const emptyCalled = empty.filter((id) => called.has(storyOf.get(id)?.slice(0, 60))).length
   const repeat = [...perStory.values()].filter((v) => v >= 2).length
-  console.log(JSON.stringify({ lines: errs.length, by_class: cls, by_kind: errs.reduce((m, x) => ((m[x.kind] = (m[x.kind] ?? 0) + 1), m), {}), line_state: rec, stories_repeat_fail_ge2: repeat, top_hours: top,
+  const emptyStories = new Set(empty.map((id) => storyOf.get(id))), cardsOfFailed = (pred) => [...new Set(errs.filter((x) => x.story && pred(x)).map((x) => x.story))].filter((s) => emptyStories.has(s)).reduce((a, s) => a + byStory.get(s).filter((id) => !d.has(id)).length, 0)
+  console.log(JSON.stringify({ lines: errs.length, other_keywords: kw, empty_cards_of_failed_stories: { all: cardsOfFailed(() => true), json: cardsOfFailed((x) => x.kind === 'json'), other: cardsOfFailed((x) => x.kind === 'other') }, by_class: cls, by_kind: errs.reduce((m, x) => ((m[x.kind] = (m[x.kind] ?? 0) + 1), m), {}), line_state: rec, stories_repeat_fail_ge2: repeat, top_hours: top,
     cards: { order_total: ord.size, done: ord.size - empty.length, empty: empty.length, empty_not_in_pool: empty.filter((id) => !poolIds.has(id)).length, empty_story_called: emptyCalled, empty_story_not_called: empty.length - emptyCalled }, fails_records: allOf(/^fails.*\.jsonl$/).length }))
 }
 if (cmd === 'after') {

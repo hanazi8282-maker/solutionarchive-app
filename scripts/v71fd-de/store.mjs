@@ -93,7 +93,7 @@ export function report() {
 }
 
 // 이번 실행에서 할 일. 진척 없음(직전 실행 시작 때와 남은 수가 같음)이면 그 단계는 더 돌려도 안 줄어드는 것(원문 없음·모델이 id 를 빠뜨림)으로 보고 넘어간다.
-export function decide(st, { stop = false, chain = 0, maxChain = 8, prevD = '', prevE = '', shards = 3 } = {}) {
+export function decide(st, { stop = false, chain = 0, maxChain = Number(process.env.V71FD_MAX_CHAIN || 8), prevD = '', prevE = '', shards = 3 } = {}) {
   const n = Math.max(1, Math.min(3, Number(shards) || 3)), base = { n, matrix: JSON.stringify([...Array(n).keys()]), d_left: st.d_left, e_left: st.e_left ?? 0 }
   if (stop) return { ...base, phase: 'done', why: 'stopped' }
   if (chain >= maxChain) return { ...base, phase: 'done', why: 'chain-max' }
@@ -110,6 +110,17 @@ export function after({ phase, d_left, e_left, now_left = null, usd = 0, cap = 3
   if (rcs.includes(3)) return { dispatch: true, sleep: 3600, prev_d_left: '', prev_e_left: '', why: 'limit' }
   return { dispatch: true, sleep: 0, prev_d_left: phase === 'D' ? String(d_left) : '', prev_e_left: phase === 'E' ? String(e_left) : '', why: 'more' }
 }
+// v71fg(12/24): 비용은 멈춤 사유가 아니다 — 기록만. 장당 단가 = D 추출 장부 비용 ÷ 그 시간 창에 나온 카드 수(호출은 이야기 단위라 시간 창으로 맞춘다).
+// 이번 실행 = d_at ≥ t0 인 카드, 직전 1,000장 = t0 이전 마지막 1,000장. 이번 장당 > 직전 평균 × 2 면 flag(멈추지 않음, 보고용).
+export function unitCost(ledger, dRows, t0) {
+  const L = ledger.filter((x) => /^D-extract/.test(x.stage ?? '')), sum = (a) => a.reduce((s, x) => s + (Number(x.usd) || 0), 0)
+  const usd = sum(L), n = dRows.length, r = (v) => (v == null ? null : Math.round(v * 10000) / 10000)
+  const before = dRows.filter((x) => !t0 || (x.d_at ?? '') < t0).sort((a, b) => ((a.d_at ?? '') < (b.d_at ?? '') ? -1 : 1)), now = t0 ? dRows.filter((x) => (x.d_at ?? '') >= t0) : []
+  const prev = before.slice(-1000), p0 = prev[0]?.d_at ?? ''
+  const prevAvg = prev.length ? sum(L.filter((x) => x.at >= p0 && (!t0 || x.at < t0))) / prev.length : null
+  const runAvg = now.length ? sum(L.filter((x) => x.at >= t0)) / now.length : null
+  return { usd: r(usd), n, avg: n ? r(usd / n) : null, run_n: now.length, run_avg: r(runAvg), prev_avg: r(prevAvg), flag: runAvg != null && prevAvg ? runAvg > 2 * prevAvg : false }
+}
 const kv = (o) => Object.entries(o).map(([k, v]) => `${k}=${v}`).join('\n')
 
 const [cmd, arg] = process.argv.slice(2)
@@ -119,7 +130,10 @@ if (cmd === 'after') {
   // 이번 실행(GITHUB_RUN_ID)이 남긴 halt*.json 의 종료 코드만 본다
   const rcs = fs.readdirSync(OUT).filter((f) => /^halt.*\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(OUT + f, 'utf8'))).filter((h) => String(h.run_id) === String(E.GITHUB_RUN_ID)).map((h) => Number(h.rc))
   const st = status(), a = after({ phase: E.PHASE, d_left: E.D_LEFT, e_left: E.E_LEFT, now_left: E.PHASE === 'D' ? st.d_left : st.e_left, usd: st.usd, cap: E.V71FD_DE_CAP || 300 }, rcs)
-  const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? '예(1시간 뒤, 한도)' : '예') : '아니오(' + a.why + ')'}`
+  const ledger = fs.readdirSync(OUT).filter((f) => /^ledger.*\.jsonl$/.test(f)).flatMap((f) => readJsonl(OUT + f))
+  const dRows = mergeRows(fs.readdirSync(OUT).filter((f) => /^d-full(\.shard-\d+)?\.jsonl$/.test(f)).map((f) => OUT + f)), u = unitCost(ledger, dRows, E.RUN_T0 || '')
+  const cost = ` · D 장당 평균 $${u.avg} · 이번 실행 ${u.run_n}장 장당 $${u.run_avg ?? '-'}(직전 1,000장 $${u.prev_avg ?? '-'})${u.flag ? ' · ⚠ 이번 장당 단가가 직전 1,000장 평균의 2배 초과(멈추지 않음, 보고용)' : ''}`
+  const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? '예(1시간 뒤, 한도)' : '예') : '아니오(' + a.why + ')'}` + cost
   console.log(kv({ ...a, line }))
 }
 if (cmd === 'manifest') {
@@ -187,5 +201,11 @@ if (cmd === 'selftest') {
   assert.deepEqual(after({ phase: 'D', d_left: 100 }, [5, 0, 5]), { dispatch: true, sleep: 0, prev_d_left: '100', prev_e_left: '', why: 'more' })
   assert.equal(after({ phase: 'D', d_left: 100 }, [3, 5]).sleep, 3600); assert.equal(after({ phase: 'D', d_left: 100 }, [3]).prev_d_left, '')
   assert.equal(after({ phase: 'E', e_left: 9 }, [4]).dispatch, false); assert.equal(after({ phase: 'D', d_left: 100, now_left: 100 }, []).why, 'no-new'); assert.equal(after({ phase: 'D', d_left: 100, now_left: 90, usd: 300 }, []).why, 'cap'); assert.equal(after({ phase: 'D', d_left: 100, now_left: 90 }, [3]).sleep, 3600); assert.equal(after({ phase: 'done' }, []).dispatch, false)
+  // v71fg 장당 단가: 직전 1,000장 $0.1, 이번 2장 $1 → flag. 상한 Infinity 면 cap 으로 안 멈춘다
+  const dr = Array.from({ length: 1002 }, (_, i) => ({ id: 'c' + i, d_at: i < 1000 ? '2026-12-19T00:' + String(i % 60).padStart(2, '0') : '2026-12-24T01:00' }))
+  const lg = [{ stage: 'D-extract-d-v5', at: '2026-12-19T00:00', usd: 100 }, { stage: 'D-extract-d-v5', at: '2026-12-24T01:00', usd: 1 }, { stage: 'D-review', at: '2026-12-24T01:00', usd: 50 }]
+  const uc = unitCost(lg, dr, '2026-12-24T00:00'); assert.equal(uc.prev_avg, 0.1); assert.equal(uc.run_avg, 0.5); assert.equal(uc.flag, true); assert.equal(uc.n, 1002)
+  assert.equal(unitCost(lg, dr, '').flag, false)
+  assert.equal(after({ phase: 'D', d_left: 100, now_left: 90, usd: 99999, cap: 'Infinity' }, []).why, 'more')
   console.log('selftest ok')
 }

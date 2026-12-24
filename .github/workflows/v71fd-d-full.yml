@@ -202,12 +202,65 @@ jobs:
           node $S/store.mjs push-out ".shard-$K"
           echo "조각 $K 결과 $(wc -l < "${O}d-full.shard-$K.jsonl" 2>/dev/null || echo 0)장"
 
-  e:
+  # v71fg-2(12/24 남헌 B안): D 는 2.1.251 그대로 끝까지. E 직전에 같은 8장(order-1 2000~2007)을 2.1.251(A)·2.1.358(B)로 뽑아
+  # 호출당 비용·출력 토큰·칸 채움(인용/원문 없음/추론)을 비교 → 채움 같거나 나음 + 호출당 비용 감소면 E 를 2.1.358, 아니면(실패 포함) 2.1.251.
+  # 판정은 버킷 out/cli-decision.json 에 한 번만 남고 다음 E 실행은 그 값을 그대로 쓴다. 공개 로그에는 숫자 JSON 만.
+  # 강제·되돌리기: 리포 변수 V71FD_E_CLI=2.1.251 이면 진단 없이 그 버전. 진단 결과 파일을 지우면 다음 E 실행에서 다시 잰다.
+  # 이 잡이 실패하면 e 는 건너뛰고 next 가 no-new 로 연쇄를 멈춘다(= E 직전 게이트, 재가동은 수동 dispatch).
+  cli:
     needs: plan
     if: needs.plan.outputs.phase == 'E'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    env:
+      OLD_V: 2.1.251
+      NEW_V: 2.1.358
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: v
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          FORCE: ${{ vars.V71FD_E_CLI }}
+          CONC: '2'
+        run: |
+          if [ -n "$FORCE" ]; then echo "강제 버전 $FORCE(리포 변수 V71FD_E_CLI)"; echo "version=$FORCE" >> "$GITHUB_OUTPUT"; exit 0; fi
+          export V71FD_HOME=$RUNNER_TEMP/h/
+          D=${V71FD_HOME}sa-private/v71fd/de/
+          node $S/store.mjs pull out > /dev/null
+          if [ -f "${D}cli-decision.json" ]; then V=$(node -p 'require(process.argv[1]).verdict.version' "${D}cli-decision.json"); echo "이미 판정됨 $V"; echo "version=$V" >> "$GITHUB_OUTPUT"; exit 0; fi
+          AB=$RUNNER_TEMP/ab/
+          AO=${AB}sa-private/v71fd/de/
+          V71FD_HOME=$AB node $S/store.mjs pull in > /dev/null
+          node -e 'const fs=require("fs"),o=JSON.parse(fs.readFileSync(process.argv[1]+"order-1.json","utf8"));fs.writeFileSync(process.argv[1]+"cli-ids.json",JSON.stringify({ids:o.ids.slice(2000,2008)}))' "$AO"
+          for t in A B; do
+            v=$OLD_V; [ $t = B ] && v=$NEW_V
+            npm i --prefix "$RUNNER_TEMP/cli-$t" @anthropic-ai/claude-code@$v >/dev/null 2>&1 || echo "설치 실패 $t"
+            "$RUNNER_TEMP/cli-$t/node_modules/.bin/claude" --version || true
+            s=$(date +%s)
+            V71FD_HOME=$AB V71FD_POOL=${AB}sa-private/v71fd/freeze/card_pool_v2.c6e9f9b891c9afa6.jsonl CLAUDE_BIN="$RUNNER_TEMP/cli-$t/node_modules/.bin/claude" \
+              V71FD_TAG=.cli$t V71FD_CLI=$v node $S/d.mjs extract "${AO}cli-ids.json" "${AO}cli$t.jsonl" haiku > /dev/null 2>&1 || true
+            echo "$t $v $(( $(date +%s) - s ))초"
+          done
+          node $S/store.mjs cli-verdict "$AO" > "$RUNNER_TEMP/v.json"
+          cat "$RUNNER_TEMP/v.json"
+          node $S/store.mjs push-out cli-decision > /dev/null
+          echo "version=$(node -p 'require(process.argv[1]).verdict.version' "$RUNNER_TEMP/v.json")" >> "$GITHUB_OUTPUT"
+
+  e:
+    needs: [plan, cli]
+    if: needs.plan.outputs.phase == 'E' && needs.cli.result == 'success' && needs.cli.outputs.version != ''
+    runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
+      CLI_VERSION: ${{ needs.cli.outputs.version }}   # v71fg-2: 진단 판정 버전(D 는 위 전역 2.1.251). 장부 줄마다 cli 칸으로 남는다
+      V71FD_CLI: ${{ needs.cli.outputs.version }}
       V71FD_TAG: .e
       CLAUDE_BIN: claude
       CONC: ${{ inputs.conc }}
@@ -271,7 +324,7 @@ jobs:
           node $S/store.mjs push-out "$OUTS"
 
   next:
-    needs: [plan, d, e]
+    needs: [plan, d, cli, e]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -302,11 +355,13 @@ jobs:
           LINE: ${{ steps.a.outputs.line }}
           REPORT: ${{ steps.a.outputs.report }}
           PHASE: ${{ needs.plan.outputs.phase }}
+          CLI_RESULT: ${{ needs.cli.result }}
         run: |
           D=$(node -e "console.log(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))")
           URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [ -n "$REPORT" ]; then DONE="v71fd D·E 전량 끝. $LINE"; NEXT="최종 집계(칸별 채움%·scene·stage·검수·검증/보류 쌍·비용): $REPORT"
           else DONE="v71fd D·E Actions 실행($PHASE). $LINE"; NEXT="다음 실행이 이어서 돈다. 결과는 비공개 버킷 v71fd-de-private/out/"; fi
+          if [ "$PHASE" = E ] && [ "$CLI_RESULT" != success ]; then NEXT="E 직전 CLI 진단 잡 $CLI_RESULT — E 안 돌고 연쇄 멈춤. 재가동: gh workflow run v71fd-d-full.yml --ref feat/v71fe-d-actions -f chain=0 (버전 강제는 리포 변수 V71FD_E_CLI=2.1.251)"; fi
           node scripts/notion-status-log.mjs --track CTO --date "$D" --title "$D-CTO-v71fe-r${GITHUB_RUN_NUMBER}" --done "$DONE" --next "$NEXT" --note "v71fe $URL" || echo 'Notion 기록 실패(실행은 계속)'
       - name: 다음 실행 걸기
         if: steps.a.outputs.dispatch == 'true'

@@ -36,7 +36,7 @@ export const IN = {
 }
 export const ORDERS = [1, 2, 3].map((k) => `in/order-${k}.json`)
 // out/ 에 올리는 결과 파일 = OUT 바로 아래 이 이름들(원문 묶음은 여기 안 걸린다)
-export const isResult = (f) => /^(d-full(\.shard-\d+)?\.jsonl|ledger.*\.jsonl|errors.*\.jsonl|review-full-opus(\.acc\.json|\.jsonl)|e-full-.*\.jsonl|halt.*\.json)$/.test(f)
+export const isResult = (f) => /^(d-full(\.shard-\d+)?\.jsonl|ledger.*\.jsonl|errors.*\.jsonl|review-full-opus(\.acc\.json|\.jsonl)|e-full-.*\.jsonl|halt.*\.json|cli-decision\.json)$/.test(f)
 const local = (rel) => HOME + rel
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex')
 
@@ -121,6 +121,24 @@ export function unitCost(ledger, dRows, t0) {
   const runAvg = now.length ? sum(L.filter((x) => x.at >= t0)) / now.length : null
   return { usd: r(usd), n, avg: n ? r(usd / n) : null, run_n: now.length, run_avg: r(runAvg), prev_avg: r(prevAvg), flag: runAvg != null && prevAvg ? runAvg > 2 * prevAvg : false }
 }
+// v71fg-2(12/24, B안): D 끝, E 직전에 같은 8장을 두 CLI 버전으로 뽑아 비교. 숫자만(원문·인용 없음).
+// 칸 채움 = 11칸 × 카드 전체에서 인용 / 원문 없음 / 추론 비율(%).
+export function cliSummary(ledger, rows) {
+  const F = ['goal', 'method', 'result', 'industry', 'size', 'context', 'why', 'works_if', 'fails_if', 'stage', 'scene'], c = { 인용: 0, '원문 없음': 0, 추론: 0, 기타: 0 }
+  for (const x of rows) for (const f of F) { const s = x.status?.[f] ?? '원문 없음'; c[s === '인용' ? '인용' : s === '원문 없음' ? '원문 없음' : /추론/.test(s) ? '추론' : '기타']++ }
+  const cells = rows.length * F.length, r4 = (v) => Math.round(v * 10000) / 10000
+  const usd = ledger.reduce((s, x) => s + (Number(x.usd) || 0), 0), out = ledger.reduce((s, x) => s + Object.values(x.tok ?? {}).reduce((a, t) => a + (Number(t[1]) || 0), 0), 0)
+  return { calls: ledger.length, usd: r4(usd), usd_per_call: ledger.length ? r4(usd / ledger.length) : null, out_tok_per_call: ledger.length ? Math.round(out / ledger.length) : null, models: [...new Set(ledger.flatMap((x) => Object.keys(x.tok ?? {})))], rows: rows.length, fill: Object.fromEntries(Object.entries(c).map(([k, v]) => [k, cells ? Math.round((1000 * v) / cells) / 10 : 0])) }
+}
+// 판정: 새 버전이 칸 채움 같거나 나음(인용 % 가 tol 포인트 넘게 안 떨어지고 원문 없음 % 가 tol 넘게 안 늘고 카드 수가 안 줄음) + 호출당 비용이 줄면 새 버전. 아니면(실패 포함) 옛 버전.
+// ponytail: 8장 표본이라 tol 2포인트(≈ 88칸 중 2칸)는 잡음 허용치. 표본을 늘리면 줄인다(V71FD_CLI_TOL).
+export function cliVerdict(a, b, { oldV, newV, tol = 2 }) {
+  const fillOk = b.rows >= a.rows && b.rows > 0 && b.fill['인용'] >= a.fill['인용'] - tol && b.fill['원문 없음'] <= a.fill['원문 없음'] + tol
+  const costOk = b.usd_per_call != null && a.usd_per_call != null && b.usd_per_call < a.usd_per_call
+  const r = a.out_tok_per_call && b.out_tok_per_call != null ? b.out_tok_per_call / a.out_tok_per_call : null
+  return { version: fillOk && costOk ? newV : oldV, prev: oldV, fillOk, costOk, out_tok_ratio: r == null ? null : Math.round(r * 100) / 100,
+    hypothesis: r == null ? '판정 불가' : r <= 0.7 ? '맞음(출력 토큰 30% 이상 감소)' : r >= 0.9 ? '틀림(출력 토큰 차이 10% 미만)' : '부분(출력 토큰 10~30% 감소)' }
+}
 const kv = (o) => Object.entries(o).map(([k, v]) => `${k}=${v}`).join('\n')
 
 const [cmd, arg] = process.argv.slice(2)
@@ -134,7 +152,12 @@ if (cmd === 'after') {
   const dRows = mergeRows(fs.readdirSync(OUT).filter((f) => /^d-full(\.shard-\d+)?\.jsonl$/.test(f)).map((f) => OUT + f)), u = unitCost(ledger, dRows, E.RUN_T0 || '')
   const cost = ` · D 장당 평균 $${u.avg} · 이번 실행 ${u.run_n}장 장당 $${u.run_avg ?? '-'}(직전 1,000장 $${u.prev_avg ?? '-'})${u.flag ? ' · ⚠ 이번 장당 단가가 직전 1,000장 평균의 2배 초과(멈추지 않음, 보고용)' : ''}`
   const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? '예(1시간 뒤, 한도)' : '예') : '아니오(' + a.why + ')'}` + cost
-  console.log(kv({ ...a, line }))
+  // v71fg-2: D 끝 시점 한 줄에 칸별 검수(첫 E 실행이 검수한다)와 E 에 쓴 CLI 버전
+  const acc = fs.existsSync(OUT + 'review-full-opus.acc.json') ? JSON.parse(fs.readFileSync(OUT + 'review-full-opus.acc.json', 'utf8')) : null
+  const cd = fs.existsSync(OUT + 'cli-decision.json') ? JSON.parse(fs.readFileSync(OUT + 'cli-decision.json', 'utf8')) : null
+  const rev = acc ? ` · Opus 검수 ${acc.n}장 칸별 정확도 ${Object.entries(acc.acc).map(([k, v]) => `${k} ${v.pct ?? '-'}`).join(' ')}` : ''
+  const cli = cd ? ` · E CLI ${cd.verdict.version}(전 ${cd.verdict.prev}, 호출당 $${cd.a.usd_per_call}→$${cd.b.usd_per_call}, 출력 토큰 ×${cd.verdict.out_tok_ratio}, 인용 ${cd.a.fill['인용']}→${cd.b.fill['인용']}%, 원문 없음 ${cd.a.fill['원문 없음']}→${cd.b.fill['원문 없음']}%, 추론 ${cd.a.fill['추론']}→${cd.b.fill['추론']}%, 원인 추정 ${cd.verdict.hypothesis})` : ''
+  console.log(kv({ ...a, line: line + rev + cli }))
 }
 if (cmd === 'manifest') {
   const m = Object.fromEntries(Object.entries(IN).map(([k, rel]) => { const b = fs.readFileSync(local(rel)); return [k, { sha256: sha256(b), bytes: b.length }] }))
@@ -181,7 +204,13 @@ if (cmd === 'merge') {
   const rows = mergeRows(files); fs.writeFileSync(OUT + 'd-full.jsonl', rows.map((x) => JSON.stringify(x)).join('\n') + '\n')
   console.log('합침', rows.length, '파일', files.length)
 }
-if (cmd === 'report') console.log(JSON.stringify(report()))
+if (cmd === 'report') console.log(JSON.stringify({ ...report(), cli: fs.existsSync(OUT + 'cli-decision.json') ? JSON.parse(fs.readFileSync(OUT + 'cli-decision.json', 'utf8')).verdict : null }))
+// node store.mjs cli-verdict <진단 폴더>  — 그 폴더의 ledger.cliA/B.jsonl·cliA/B.jsonl(A=OLD_V, B=NEW_V) → OUT/cli-decision.json + 같은 JSON 한 줄 출력(숫자만)
+if (cmd === 'cli-verdict') {
+  const d = arg.replace(/\/?$/, '/'), s = (t) => cliSummary(readJsonl(d + `ledger.cli${t}.jsonl`), readJsonl(d + `cli${t}.jsonl`))
+  const a = s('A'), b = s('B'), dec = { at: new Date().toISOString(), old: E.OLD_V, new: E.NEW_V, a, b, verdict: cliVerdict(a, b, { oldV: E.OLD_V, newV: E.NEW_V, tol: Number(E.V71FD_CLI_TOL || 2) }) }
+  fs.writeFileSync(OUT + 'cli-decision.json', JSON.stringify(dec, null, 1)); console.log(JSON.stringify(dec))
+}
 if (cmd === 'rm-originals') {
   const keys = [...Object.keys(IN), 'in/MANIFEST.json']
   await ok(await api(`/object/${BUCKET}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prefixes: keys }) }), 'delete')
@@ -207,5 +236,15 @@ if (cmd === 'selftest') {
   const uc = unitCost(lg, dr, '2026-12-24T00:00'); assert.equal(uc.prev_avg, 0.1); assert.equal(uc.run_avg, 0.5); assert.equal(uc.flag, true); assert.equal(uc.n, 1002)
   assert.equal(unitCost(lg, dr, '').flag, false)
   assert.equal(after({ phase: 'D', d_left: 100, now_left: 90, usd: 99999, cap: 'Infinity' }, []).why, 'more')
+  // v71fg-2 CLI 판정: 채움 같고 비용 줄면 새 버전, 인용 3포인트 하락·카드 수 감소·B 실패면 옛 버전
+  const L = (usd, out, n) => Array.from({ length: n }, () => ({ usd, tok: { m: [10, out, 0, 0, usd] } })), R = (q, n) => Array.from({ length: n }, (_, i) => ({ status: Object.fromEntries(['goal', 'method', 'result', 'industry', 'size', 'context', 'why', 'works_if', 'fails_if', 'stage', 'scene'].map((f, j) => [f, j < q ? '인용' : j === q ? '인용 불일치→추론' : '원문 없음'])) }))
+  const ca = cliSummary(L(0.2, 1000, 4), R(6, 8)); assert.equal(ca.usd_per_call, 0.2); assert.equal(ca.out_tok_per_call, 1000); assert.equal(ca.fill['인용'], 54.5); assert.equal(ca.fill['추론'], 9.1)
+  const o = { oldV: '2.1.251', newV: '2.1.358' }
+  assert.equal(cliVerdict(ca, cliSummary(L(0.05, 200, 4), R(6, 8)), o).version, '2.1.358'); assert.match(cliVerdict(ca, cliSummary(L(0.05, 200, 4), R(6, 8)), o).hypothesis, /^맞음/)
+  assert.equal(cliVerdict(ca, cliSummary(L(0.05, 200, 4), R(5, 8)), o).version, '2.1.251') // 인용 9포인트 하락
+  assert.equal(cliVerdict(ca, cliSummary(L(0.05, 200, 4), R(6, 7)), o).version, '2.1.251') // 카드 수 감소
+  assert.equal(cliVerdict(ca, cliSummary([], []), o).version, '2.1.251') // B 실패
+  assert.equal(cliVerdict(ca, cliSummary(L(0.2, 1000, 4), R(6, 8)), o).version, '2.1.251'); assert.match(cliVerdict(ca, cliSummary(L(0.2, 1000, 4), R(6, 8)), o).hypothesis, /^틀림/) // 비용 그대로
+  assert.ok(isResult('cli-decision.json'))
   console.log('selftest ok')
 }

@@ -84,7 +84,7 @@ function llm0({ model, system, user, stage, unit, timeoutMs = 900000 }) {
     p.on('close', (code) => {
       clearTimeout(t)
       let j; try { j = JSON.parse(out) } catch { return reject(new Error(`exit ${code} ${err.slice(0, 300)} ${out.slice(0, 300)}`)) }
-      fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), stage, unit, usd: j.total_cost_usd, model, turns: j.num_turns, tok: j.modelUsage && Object.fromEntries(Object.entries(j.modelUsage).map(([m, u]) => [m, [u.inputTokens, u.outputTokens, u.cacheReadInputTokens, u.cacheCreationInputTokens, u.costUSD]])) }) + '\n') // tok = 모델별 [입력, 출력, 캐시 읽기, 캐시 쓰기, 비용] — 12/17 비용 진단용
+      fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), stage, unit, usd: j.total_cost_usd, model, turns: j.num_turns, ...(process.env.V71FD_CLI ? { cli: process.env.V71FD_CLI } : {}), tok: j.modelUsage && Object.fromEntries(Object.entries(j.modelUsage).map(([m, u]) => [m, [u.inputTokens, u.outputTokens, u.cacheReadInputTokens, u.cacheCreationInputTokens, u.costUSD]])) }) + '\n') // tok = 모델별 [입력, 출력, 캐시 읽기, 캐시 쓰기, 비용] — 12/17 비용 진단용
       if (j.is_error) return reject(new Error(String(j.result).slice(0, 300)))
       resolve(j.result)
     })

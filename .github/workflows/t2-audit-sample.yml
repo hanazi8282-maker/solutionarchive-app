@@ -1,0 +1,58 @@
+# T2 자동 승인(rr-v2) 감사 표본 공급 + 14일 감사 규칙 재걸림 경보(v71fg-5 B안, 2026-12-25).
+#
+# 매일: 최근 14일 감사가 지금 또는 3일 뒤 20건 미만이면 일일 상태 로그에 사람판단필요=true.
+# 3일마다(KST 날짜 기준 isSheetDay): 승인·미채점 행에서 소스별 층화 16건을 Notion "감사 표본" 아래 하위 페이지로 올린다.
+# DB 는 읽기만 한다(판정·승인·채점·문턱 불변). 공개 로그에는 건수·소스 분포·id 해시만 — 원문 요지는 Notion 으로만 간다.
+# 시크릿은 nightly-relevance 와 같은 3개(새 시크릿·권한 확대 없음).
+#
+# 되돌리기: 이 파일 삭제(또는 이 PR revert). 스크립트는 DB 에 쓰지 않으므로 되돌릴 데이터가 없다.
+
+name: T2 Audit Sample
+
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Notion 에 쓰지 않고 건수만 본다'
+        type: boolean
+        default: true
+      force:
+        description: '3일 주기 생성일이 아니어도 표본을 올린다'
+        type: boolean
+        default: false
+
+concurrency:
+  group: t2-audit-sample
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: node scripts/t2-audit-sample-selftest.mjs
+
+      - name: Audit sample + retrip alarm
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NOTION_API_TOKEN: ${{ secrets.NOTION_API_TOKEN }}
+          AUTO_APPROVAL_SINCE: ${{ vars.AUTO_APPROVAL_SINCE || '' }}
+          AUDIT_SAMPLE_NOTION_PAGE_ID: ${{ vars.AUDIT_SAMPLE_NOTION_PAGE_ID || '' }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '--dry' || '' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && '--force' || '' }}
+        run: node scripts/t2-audit-sample.mjs $DRY $FORCE

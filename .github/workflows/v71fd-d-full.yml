@@ -21,6 +21,7 @@ on:
       prev_e_left: { description: '직전 실행 시작 때 남은 E', default: '' }
       shards: { description: '조각 수 1~9 또는 auto(3→6→9 측정 사다리). 리포 변수 V71FD_SHARDS 가 있으면 그 값이 우선', default: '3' }
       conc: { description: '조각당 동시 호출', default: '2' }
+      limit_zero: { description: '직전까지 한도(종료코드 3)로 0장인 실행 연속 횟수(3번이면 멈춤, 사람은 비움)', default: '0' }
       diag: { description: '1 = 진단만(장부 집계 숫자 + 시험 호출 1번). 2 = 오류 줄 분류·빈 카드 수(숫자만, 연쇄와 따로 돈다). 추출은 안 돈다', default: '' }
 
 concurrency:
@@ -370,6 +371,7 @@ jobs:
           RUN_T0: ${{ needs.plan.outputs.t0 }}
           N: ${{ needs.plan.outputs.n }}
           RETRY: ${{ needs.plan.outputs.retry }}
+          LIMIT_ZERO: ${{ inputs.limit_zero }}   # v71fg-5: 한도로 0장이면 no-new 로 끊지 않고 1시간 뒤 다시, 3번 연속이면 멈춤
         run: |
           export V71FD_HOME=$RUNNER_TEMP/h/
           node $S/store.mjs pull plan
@@ -400,5 +402,5 @@ jobs:
           gh workflow run v71fd-d-full.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
             -f chain=$(( ${{ inputs.chain }} + 1 )) \
             -f prev_d_left='${{ steps.a.outputs.prev_d_left }}' -f prev_e_left='${{ steps.a.outputs.prev_e_left }}' \
-            -f shards='${{ inputs.shards }}' -f conc='${{ inputs.conc }}'
+            -f shards='${{ inputs.shards }}' -f conc='${{ inputs.conc }}' -f limit_zero='${{ steps.a.outputs.limit_zero || '0' }}'
           echo "다음 실행 걸었음(chain $(( ${{ inputs.chain }} + 1 )))"

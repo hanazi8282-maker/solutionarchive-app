@@ -109,8 +109,11 @@ export function decide(st, { stop = false, chain = 0, maxChain = Number(process.
 }
 // 실행이 끝난 뒤: 다음 실행을 걸지. rcs = 이번 실행 조각·E 의 종료 코드(3 = 사용 한도 30분 연속, 4 = 비용 상한).
 // 한도로 멈췄으면 1시간 쉬고 다시 걸되 "진척 없음" 판정은 하지 않는다(prev 비움).
-export function after({ phase, d_left, e_left, now_left = null, usd = 0, cap = 300, exhausted = false }, rcs) {
+// v71fg-5(12/25): 한도(rc 3)로 0장 = "할 일 없음"이 아니다 → no-new 로 끊지 않고 1시간 쉰 뒤 다시 건다. 같은 이유 0장이 3번 연속이면(limitZero = 직전까지 연속 횟수) 멈춘다(무한 반복 금지).
+export function after({ phase, d_left, e_left, now_left = null, usd = 0, cap = 300, exhausted = false, limitZero = 0 }, rcs) {
   if (phase === 'done') return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'done' }
+  const zero = now_left != null && Number(now_left) >= Number(phase === 'D' ? d_left : e_left)
+  if (zero && rcs.includes(3) && !exhausted) return Number(limitZero) + 1 >= 3 ? { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'limit-zero-3', limit_zero: Number(limitZero) + 1 } : { dispatch: true, sleep: 3600, prev_d_left: '', prev_e_left: '', why: 'limit-zero', limit_zero: Number(limitZero) + 1 }
   // v71fg-3: D 새 결과 0장이어도 본 D·재처리가 다 끝났으면(남은 건 원문 없음·3번 실패) 연쇄를 멈추지 않고 E 로 넘긴다(다음 plan 이 prev_d_left 같음 → E, cli 게이트 거침)
   if (phase === 'D' && exhausted && now_left != null && Number(now_left) >= Number(d_left)) return { dispatch: true, sleep: 0, prev_d_left: String(now_left), prev_e_left: '', why: 'd-exhausted' }
   if (phase !== 'done' && now_left != null && Number(now_left) >= Number(phase === 'D' ? d_left : e_left)) return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'no-new' } // 남헌 12/17: 새 결과 0장이면 연쇄 중단
@@ -197,6 +200,7 @@ export function errClass(x) {
   const m = String(x.msg ?? '')
   if (x.kind === 'limit') return '1-limit'
   if (x.kind === 'json') return '2-json'
+  if (/unrecognized_model|model.{0,40}(not found|not recognized|unknown|invalid)|invalid model/i.test(m)) return '5-model-unrecognized' // v71fg-5: CMO 의 claude-sonnet-5-5 unrecognized_model 과 대조용
   if (LIMIT.test(m)) return '1-limit-missed' // 그때 식에 안 걸려 실패로 처리된 한도 문구(12/24 세션 한도)
   if (/ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|socket hang|network|API Error: 5\d\d|Internal server|Bad Gateway|Service Unavailable|api_error|timed? ?out/i.test(m)) return '4-net-server'
   if (/^exit null/.test(m)) return '5-timeout-kill'
@@ -218,7 +222,7 @@ if (cmd === 'errs') {
     const L = readJsonl(OUT + 'ledger' + f.slice(6)).map((x) => [Date.parse(x.at), x.unit]).sort((a, b) => a[0] - b[0])
     for (const x of readJsonl(OUT + f)) {
       if (!unitStory.has(x.unit) && x.kind !== 'limit') { const t = Date.parse(x.at); let lo = 0, hi = L.length - 1, j = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m][0] <= t) { j = m; lo = m + 1 } else hi = m - 1 } if (j >= 0 && t - L[j][0] <= 2000 && pre.has(L[j][1])) x.story = pre.get(L[j][1]) }
-      for (const w of ['limit', 'quota', 'exceed', 'too many', 'reset', 'weekly', 'session', 'hour', 'extra usage', 'spend', 'context', 'prompt', 'overload', 'capacity', 'opus', 'sonnet', 'haiku', 'model']) if (x.kind === 'other' && String(x.msg ?? '').toLowerCase().includes(w)) kw[w] = (kw[w] ?? 0) + 1 // 정해 둔 낱말이 들어 있는 줄 수만
+      for (const w of ['limit', 'quota', 'exceed', 'too many', 'reset', 'weekly', 'session', 'hour', 'extra usage', 'spend', 'context', 'prompt', 'overload', 'capacity', 'opus', 'sonnet', 'haiku', 'model', 'unrecognized']) if (x.kind === 'other' && String(x.msg ?? '').toLowerCase().includes(w)) kw[w] = (kw[w] ?? 0) + 1 // 정해 둔 낱말이 들어 있는 줄 수만
       errs.push(x)
     }
   }
@@ -237,20 +241,21 @@ if (cmd === 'errs') {
   const emptyCalled = empty.filter((id) => called.has(storyOf.get(id)?.slice(0, 60))).length
   const repeat = [...perStory.values()].filter((v) => v >= 2).length
   const emptyStories = new Set(empty.map((id) => storyOf.get(id))), cardsOfFailed = (pred) => [...new Set(errs.filter((x) => x.story && pred(x)).map((x) => x.story))].filter((s) => emptyStories.has(s)).reduce((a, s) => a + byStory.get(s).filter((id) => !d.has(id)).length, 0)
-  console.log(JSON.stringify({ lines: errs.length, other_keywords: kw, empty_cards_of_failed_stories: { all: cardsOfFailed(() => true), json: cardsOfFailed((x) => x.kind === 'json'), other: cardsOfFailed((x) => x.kind === 'other') }, by_class: cls, by_kind: errs.reduce((m, x) => ((m[x.kind] = (m[x.kind] ?? 0) + 1), m), {}), line_state: rec, stories_repeat_fail_ge2: repeat, top_hours: top,
+  const resetHint = errs.filter((x) => x.kind === 'limit').slice(-200).map((x) => [x.at?.slice(0, 16), (String(x.msg ?? '').match(/resets?\s+(?:at\s+)?([0-9]{1,2}(?::[0-9]{2})?\s*(?:am|pm)?(?:\s*\([A-Za-z_\/+-]{1,40}\))?)/i) ?? [])[1]]).filter((r) => r[1]).slice(-3)
+  console.log(JSON.stringify({ lines: errs.length, limit_reset_hint: resetHint, other_keywords: kw, empty_cards_of_failed_stories: { all: cardsOfFailed(() => true), json: cardsOfFailed((x) => x.kind === 'json'), other: cardsOfFailed((x) => x.kind === 'other') }, by_class: cls, by_kind: errs.reduce((m, x) => ((m[x.kind] = (m[x.kind] ?? 0) + 1), m), {}), line_state: rec, stories_repeat_fail_ge2: repeat, top_hours: top,
     cards: { order_total: ord.size, done: ord.size - empty.length, empty: empty.length, empty_not_in_pool: empty.filter((id) => !poolIds.has(id)).length, empty_story_called: emptyCalled, empty_story_not_called: empty.length - emptyCalled }, fails_records: allOf(/^fails.*\.jsonl$/).length }))
 }
 if (cmd === 'after') {
   // 이번 실행(GITHUB_RUN_ID)이 남긴 halt*.json 의 종료 코드만 본다
   const rcs = fs.readdirSync(OUT).filter((f) => /^halt.*\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(OUT + f, 'utf8'))).filter((h) => String(h.run_id) === String(E.GITHUB_RUN_ID)).map((h) => Number(h.rc))
-  const st = status(), a = after({ phase: E.PHASE, d_left: E.D_LEFT, e_left: E.E_LEFT, now_left: E.PHASE === 'D' ? st.d_left : st.e_left, usd: st.usd, cap: E.V71FD_DE_CAP || 300, exhausted: st.fresh_left === 0 && st.retry_left === 0 }, rcs)
+  const st = status(), a = after({ phase: E.PHASE, d_left: E.D_LEFT, e_left: E.E_LEFT, now_left: E.PHASE === 'D' ? st.d_left : st.e_left, usd: st.usd, cap: E.V71FD_DE_CAP || 300, exhausted: st.fresh_left === 0 && st.retry_left === 0, limitZero: Number(E.LIMIT_ZERO || 0) }, rcs)
   const ledger = fs.readdirSync(OUT).filter((f) => /^ledger.*\.jsonl$/.test(f)).flatMap((f) => readJsonl(OUT + f))
   const dRows = mergeRows(fs.readdirSync(OUT).filter((f) => /^d-full(\.shard-\d+)?\.jsonl$/.test(f)).map((f) => OUT + f)), u = unitCost(ledger, dRows, E.RUN_T0 || '')
   const cost = ` · D 장당 평균 $${u.avg} · 이번 실행 ${u.run_n}장 장당 $${u.run_avg ?? '-'}(직전 1,000장 $${u.prev_avg ?? '-'})${u.flag ? ' · ⚠ 이번 장당 단가가 직전 1,000장 평균의 2배 초과(멈추지 않음, 보고용)' : ''}`
   // v71fg-3: D 실행마다 속도 한 줄(speed.jsonl, next 잡이 올림) — 다음 plan 의 조각 수 판정 근거
   const sp = E.PHASE === 'D' && E.RUN_T0 ? speedRow({ n: E.N || 3, t0: E.RUN_T0, t1: new Date().toISOString(), run_id: E.GITHUB_RUN_ID ?? '' }, dRows, allOf(/^errors.*\.jsonl$/), ledger) : null
   if (sp) fs.appendFileSync(OUT + 'speed.jsonl', JSON.stringify({ ...sp, retry: E.RETRY || '' }) + '\n')
-  const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 빈 카드: 본 D 남음 ${st.fresh_left} / 재처리 남음 ${st.retry_left} / 3번 실패 건너뜀 ${st.skipped} ·${sp ? ` 조각 ${sp.n}${E.RETRY ? '(재처리)' : ''} 낮 시간 ${sp.hours}h 중앙값 카드 ${sp.cards_h}/h 한도 오류 ${sp.limit_h}/h 오류 줄 ${sp.err_h}/h 장당 $${sp.usd_card} ·` : ''} 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? '예(1시간 뒤, 한도)' : '예') : '아니오(' + a.why + ')'}` + cost
+  const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 빈 카드: 본 D 남음 ${st.fresh_left} / 재처리 남음 ${st.retry_left} / 3번 실패 건너뜀 ${st.skipped} ·${sp ? ` 조각 ${sp.n}${E.RETRY ? '(재처리)' : ''} 낮 시간 ${sp.hours}h 중앙값 카드 ${sp.cards_h}/h 한도 오류 ${sp.limit_h}/h 오류 줄 ${sp.err_h}/h 장당 $${sp.usd_card} ·` : ''} 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? `예(1시간 뒤, 한도${a.why === 'limit-zero' ? ` 0장 ${a.limit_zero}/3번째` : ''})` : '예') : '아니오(' + a.why + ')'}` + cost
   // v71fg-2: D 끝 시점 한 줄에 칸별 검수(첫 E 실행이 검수한다)와 E 에 쓴 CLI 버전
   const acc = fs.existsSync(OUT + 'review-full-opus.acc.json') ? JSON.parse(fs.readFileSync(OUT + 'review-full-opus.acc.json', 'utf8')) : null
   const cd = fs.existsSync(OUT + 'cli-decision.json') ? JSON.parse(fs.readFileSync(OUT + 'cli-decision.json', 'utf8')) : null
@@ -362,5 +367,10 @@ if (cmd === 'selftest') {
   assert.equal(sr.hours, 2); assert.equal(sr.cards_h, 10); assert.equal(sr.limit_h, 1); assert.equal(sr.err_h, 1); assert.equal(sr.cards, 15); assert.equal(sr.usd_card, 0.1)
   assert.equal(errClass({ kind: 'limit' }), '1-limit'); assert.equal(errClass({ kind: 'json', msg: 'JSON 아님: ECONNRESET' }), '2-json'); assert.equal(errClass({ kind: 'other', msg: 'API Error: 500 Internal server error' }), '4-net-server')
   assert.equal(errClass({ kind: 'exit', msg: 'exit null  ' }), '5-timeout-kill'); assert.equal(errClass({ kind: 'other', msg: 'OAuth token has expired' }), '5-auth'); assert.equal(errClass({ kind: 'other', msg: '' }), '5-empty')
+  // v71fg-5: 한도로 0장 → 1시간 뒤 다시(연속 횟수 +1), 3번째면 멈춤. 진척 있으면 연속 횟수 0. 한도 아닌 0장은 그대로 no-new
+  assert.deepEqual(after({ phase: 'D', d_left: 10, now_left: 10 }, [3, 3]), { dispatch: true, sleep: 3600, prev_d_left: '', prev_e_left: '', why: 'limit-zero', limit_zero: 1 })
+  assert.equal(after({ phase: 'D', d_left: 10, now_left: 10, limitZero: 1 }, [3]).limit_zero, 2); assert.equal(after({ phase: 'D', d_left: 10, now_left: 10, limitZero: 2 }, [3]).dispatch, false); assert.equal(after({ phase: 'D', d_left: 10, now_left: 10, limitZero: 2 }, [3]).why, 'limit-zero-3')
+  assert.equal(after({ phase: 'D', d_left: 10, now_left: 8, limitZero: 2 }, [3]).why, 'limit'); assert.equal(after({ phase: 'D', d_left: 10, now_left: 10 }, [0]).why, 'no-new')
+  assert.equal(errClass({ kind: 'exit', msg: 'exit 1 [claude-code:unrecognized_model]' }), '5-model-unrecognized')
   console.log('selftest ok')
 }

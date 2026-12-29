@@ -245,7 +245,7 @@ ok('streaks: KST 날짜로 센다(UTC 9/29 16:00 = KST 9/30)', streaks([{ starte
 // 5·(d) 배선 — review-collect 가 보고 실패를 종료 코드로 올리고, 워크플로가 폴백 파일을 main 에 올린다
 const collect = fs.readFileSync(path.join(here, 'review-collect.mjs'), 'utf-8')
 ok('배선: review-collect 가 runSourceHealthReport 를 부른다', /runSourceHealthReport\(\{/.test(collect))
-ok('배선: 보고 실패 → failures → 종료 코드 1', /failures\.push\('source-health-report'\)/.test(collect) && /process\.exit\(failures\.length > 0 \? 1 : 0\)/.test(collect))
+ok('배선: 보고 실패 → failures → 종료 코드 1', /failures\.push\('source-health-report'\)/.test(collect) && /const exitFail = failures\.length > blockedOnly\.length \|\|/.test(collect) && /process\.exit\(exitFail \? 1 : 0\)/.test(collect))
 ok('배선: 폴백 폴더를 넘긴다', /pendingDir: PENDING_DIR/.test(collect))
 const wf = fs.readFileSync(path.join(here, '..', '.github', 'workflows', 'nightly-review-collect.yml'), 'utf-8')
 ok('워크플로: 수집 잡 permissions 는 contents: read 그대로', /^permissions:\s*\n\s+contents: read\s*$/m.test(wf))

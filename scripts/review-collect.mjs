@@ -193,6 +193,7 @@ say(`대상 소스: ${sourceKeys.join(', ')}`)
 // ⚠️ review_collection_runs 는 **소스별로 1행**이다. 합치면 어느 소스가
 //    언제부터 망가졌는지 추적이 안 된다. 건강도 판정도 소스 단위다.
 const failures = []
+const blockedOnly = [] // 차단 응답만 있었던 소스(수집기 오류 아님)
 // 시간 몫(v71cu-3 §1-1). 잡 timeout-minutes 90 은 실행 전체를 끊어 **모든 뒷 소스와 보고·폴백 스텝까지** 날린다
 // (2026-11-19 02:01Z 실행 44441217554: youtube 저장 70분 → 90분 cancelled). 그래서 스크립트가 먼저 멈춘다.
 // 스크립트 전체 65분(앞 스텝 npm ci·되살리기 ~5분 + 뒤 스텝 여유 ~20분) · 소스 하나 20분(HN 최장 실측 29분은 램프 전, 지금 ~10분).
@@ -488,6 +489,7 @@ for (const sourceKey of sourceKeys) {
 
   // 차단(403/429)은 실패로 센다. 잡이 초록불이면 아무도 안 본다.
   if (fatal || (result?.stats.blockedResponses ?? 0) > 0) failures.push(sourceKey)
+  else if ((result?.stats.blockedResponses ?? 0) > 0) blockedOnly.push(sourceKey)
   sourceResults.push({
     key: sourceKey,
     fatal,
@@ -661,6 +663,9 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')
 }
 
-// 한 소스라도 실패하면 실패로 끝낸다(OR). 나머지가 성공했다고 초록불이면
-// 그 소스가 망가진 사실이 묻힌다.
-process.exit(failures.length > 0 ? 1 : 0)
+// 사이트 한 곳의 차단(403/429)은 경고로 남기고 실행은 성공시킨다(v71fi 4번) — 요약·Notion 의 실패 목록에는 그대로 남는다.
+// 실행을 실패로 끝내는 것: 수집기 오류(fatal), 또는 돈 소스가 전부 막힌 경우.
+const ran = sourceResults.filter((s) => !s.skipped).length
+const exitFail = failures.length > blockedOnly.length || (blockedOnly.length > 0 && blockedOnly.length >= ran)
+if (failures.length > 0 && !exitFail) console.log(`::warning title=source-blocked::막힌 소스 ${blockedOnly.length}곳: ${blockedOnly.join(', ')}`)
+process.exit(exitFail ? 1 : 0)

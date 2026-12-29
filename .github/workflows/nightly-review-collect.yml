@@ -238,8 +238,6 @@ jobs:
           NOTION_API_TOKEN: ${{ secrets.NOTION_API_TOKEN }}
           # YouTube Data API v3. 미등록이면 빈 값이고 review-collect 가 requiredEnv 검사로 youtube 만 건너뛴다.
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          # GitHub 이슈 검색 인증용. Actions 기본 토큰(이 잡은 contents: read) — 새 비밀값 없음.
-          GITHUB_SEARCH_TOKEN: ${{ github.token }}
           # Product Hunt GraphQL v2 (남헌 등록). 소스는 enabled=false 로 출하 — 켜기 전까지는 읽히지 않는다.
           PRODUCT_HUNT_API_TOKEN: ${{ secrets.PRODUCT_HUNT_API_TOKEN }}
           # 카카오(다음) 블로그·카페 검색 REST API(남헌 v27 소유자 예외, 2026-10-06). 운영정책 제5조 20·30호 충돌을 알고 켬 — docs/review-collection-design.md §1.3.

@@ -34,19 +34,6 @@ export async function readAll(build, what) {
   }
 }
 
-/** 큰 표는 offset 대신 id 로 이어 읽는다 — offset 은 뒤로 갈수록 느려져 40만 행에서 statement timeout 이 났다(12/29). */
-export async function readAllById(build, what) {
-  const out = []
-  for (let last = null; ; ) {
-    const q = build().order('id').limit(1000)
-    const { data, error } = await (last === null ? q : q.gt('id', last))
-    if (error) throw new Error(`${what} 조회 실패: ${error.message}`)
-    out.push(...data)
-    if (data.length < 1000) return out
-    last = data[data.length - 1].id
-  }
-}
-
 /**
  * 게이트 상태. 신선도가 중요한 등재 직전에도 다시 부른다(window-discovery.mjs).
  * 반환 { generated_at, ramp_read, total_active, sources: {key: {active, gate_headroom}}, areas, ramp: {key:{frozen_until, cap_base}}|null,
@@ -117,8 +104,8 @@ export async function loadInputs(sb, { now = new Date(), withSeen = true } = {})
   )
   let seen = null
   if (withSeen) {
-    const fps = await readAllById(
-      () => sb.from('review_fingerprints').select('id, identity_key, content_hash').in('source_key', WINDOW_SOURCES),
+    const fps = await readAll(
+      () => sb.from('review_fingerprints').select('identity_key, content_hash').in('source_key', WINDOW_SOURCES).order('id'),
       'review_fingerprints',
     )
     seen = { identity_keys: fps.map((f) => f.identity_key), legacy_identity_keys: [], content_hashes: fps.map((f) => f.content_hash) }

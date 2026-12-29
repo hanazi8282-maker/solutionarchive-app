@@ -19,6 +19,7 @@
 
 import fs from 'node:fs/promises'
 import { createClient } from '../lib/supabase/server.ts'
+import { exitDecision } from '../lib/review/exit-policy.mjs'
 import { USER_AGENT } from '../lib/review/runner.ts'
 import { LEGACY_SLOTS, collectWithRamp, plannedSourcesForSlot, slotIndexOf, stepPctRamps } from '../lib/review/ramp.ts'
 import { createReviewStore } from '../lib/review/store.ts'
@@ -663,9 +664,8 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')
 }
 
-// 사이트 한 곳의 차단(403/429)은 경고로 남기고 실행은 성공시킨다(v71fi 4번) — 요약·Notion 의 실패 목록에는 그대로 남는다.
-// 실행을 실패로 끝내는 것: 수집기 오류(fatal), 또는 돈 소스가 전부 막힌 경우.
+// 종료 판정은 lib/review/exit-policy.mjs — 사이트 한 곳의 차단은 경고, 전부 막히거나 다른 실패가 있으면 실패.
 const ran = sourceResults.filter((s) => !s.skipped).length
-const exitFail = failures.length > blockedOnly.length || (blockedOnly.length > 0 && blockedOnly.length >= ran)
-if (failures.length > 0 && !exitFail) console.log(`::warning title=source-blocked::막힌 소스 ${blockedOnly.length}곳: ${blockedOnly.join(', ')}`)
-process.exit(exitFail ? 1 : 0)
+const decision = exitDecision({ failures, blockedOnly, ran })
+if (decision.warn) console.log(`::warning title=source-blocked::막힌 소스 ${blockedOnly.length}곳: ${blockedOnly.join(', ')}`)
+process.exit(decision.fail ? 1 : 0)

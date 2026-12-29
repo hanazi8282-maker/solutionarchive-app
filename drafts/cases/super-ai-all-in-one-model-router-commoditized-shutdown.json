@@ -1,0 +1,89 @@
+{
+  "slug": "super-ai-all-in-one-model-router-commoditized-shutdown",
+  "brand_name": "Super AI",
+  "market": "SaaS · 여러 AI 모델에 질문을 자동 배분해 주는 올인원 AI 채팅 앱",
+  "geo": null,
+  "business_model": "SAAS",
+  "buyer_type": "B2C",
+  "purchase_frequency": "REPEAT",
+  "price_band": null,
+  "bottleneck": "DISTRIBUTION",
+  "reader_problem": "MAKE_BUT_NO_MONEY",
+  "outcome_status": "shutdown",
+  "period_start": "2024-03-01",
+  "period_end": "2025-03-31",
+  "summary": "창업자 Aryan Agarwal 이 2024년 3월에 낸 올인원 AI 채팅 앱이다. 질문 하나를 쓰면 시스템이 추론은 GPT, 긴 문서는 Claude, 속도는 Gemini, 싼 처리량은 오픈소스 모델로 자동 배분했다. 글쓴이는 '제품은 나갔고 라우터는 동작했고 지연도 괜찮았고 사람들이 썼다'고 적는다. 그런데 모델 간 품질 차이가 좁아져 '아무 모델이나 써도 된다'가 되자 배분이라는 가치가 사라졌고, 2025년 3월에 약 12개월 만에 접었다. 글쓴이의 판단은 '돌아간다'와 '구조적으로 사업이 된다'를 혼동했다는 것이다. 사용자 수·매출·가격·팀 규모는 글에 없다(확인 불가). 글쓴이는 후속 제품 Gravity 를 홍보하는 같은 블로그에 이 글을 올렸다. 같은 글쓴이의 Vibe AI 케이스와 별개 제품이다.",
+  "tags": ["saas", "solo-founder", "postmortem", "ai-wrapper", "model-router", "commoditization", "aggregator", "kill-threshold"],
+  "researched_by": "claude-code",
+  "moves": [
+    {
+      "lever": "POSITIONING",
+      "claim": "여러 모델 중 알맞은 것을 골라 주는 '라우터'를 제품의 핵심 가치로 내세웠다. 모델 품질 차이가 줄어(글이 인용한 Chatbot Arena 1위와 10위 격차 11.9%→5.4%) 어느 모델을 써도 충분해지자 이 가치가 사라졌다. 2025년 2월 기능 회의에서 수동 모델 선택기 이야기가 나왔을 때 창업자는 '사용자가 라우터보다 더 잘 안다'는 말을 라우터가 더는 제품이 아니라는 신호로 읽었다. 격차 수치는 글쓴이가 인용한 것이고 원 출처를 직접 확인하지 못했다(확인 불가)",
+      "transfer_note": "내 서비스의 핵심 가치를 한 문장으로 적고, 그 가치를 '내가 안 해도 상대가 직접 해결할 수 있는' 정도가 어느 쪽으로 움직이는지 적어라. 내가 의존하는 외부 부품(모델·API)이 좋아질수록 내 가치가 줄어드는 구조면, 오늘 쓰는 사람 3명에게 '이 기능이 없으면 불편한가'를 물어라.",
+      "preconditions": "내 서비스가 외부 모델·API 위에서 값을 더하는 구조여야 한다. 실제 사용자와 직접 이야기할 수 있어야 한다.",
+      "outcome_direction": "negative",
+      "metric_name": "모델 품질 격차(Chatbot Arena 1위-10위)",
+      "metric_before": 11.9,
+      "metric_after": 5.4,
+      "metric_unit": "%",
+      "observed_period_start": "2024-03-01",
+      "observed_period_end": "2025-03-31",
+      "voc_inputs": []
+    },
+    {
+      "lever": "OPERATIONS",
+      "claim": "2024년 10월 외부 과정(GrowthX Capstone)에서 라우팅 가설을 점검받아 균열이 드러났는데도 2025년 3월까지 이어갔다. 창업자는 돌아보며 2024년 11월에 멈췄어야 했다고 적었다(요금제·구독 수입 수치는 글에 없다). 이유는 '돌아가는 것'과 '구조적으로 사업이 되는 것'을 혼동했기 때문이다. 사용자 수·비용·현금 사용액은 이 글에 없다(확인 불가)",
+      "transfer_note": "'쓰는 사람이 있다'와 별개로 '사용자가 늘수록 내 몫이 커지는가'를 적어라. 신규 사용자 1명이 늘 때 내게 남는 게 같은 모델로 같은 답을 주는 것뿐이면 커지지 않는다. 접을 날짜와 조건을 오늘 한 줄로 적어 달력에 넣어라.",
+      "preconditions": "접는 결정을 내가 직접 내릴 수 있어야 한다. 사용자당 수입과 비용을 대략이라도 알아야 한다.",
+      "outcome_direction": "negative",
+      "metric_name": null,
+      "metric_before": null,
+      "metric_after": null,
+      "metric_unit": null,
+      "observed_period_start": null,
+      "observed_period_end": null,
+      "voc_inputs": []
+    }
+  ],
+  "evidence": [
+    {
+      "move": 0,
+      "url": "https://gravity.fast/blog/super-ai-postmortem/",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": null,
+      "snippet": "users sometimes know better than the router",
+      "supports_claim": "2025년 2월 수동 모델 선택기 논의에서 라우터가 더는 제품이 아니라는 신호를 읽었다(자기보고)",
+      "supports_metric": false,
+      "observation_key": "agarwal-superai-postmortem-router-no-longer-product"
+    },
+    {
+      "move": 0,
+      "url": "https://gravity.fast/blog/super-ai-postmortem/",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": null,
+      "snippet": "Chatbot Arena gap between the first and tenth models fell from 11.9% to 5.4%",
+      "supports_claim": "글쓴이가 인용한 모델 품질 격차 축소 수치(자기보고, 원 출처 직접 확인 못 함)",
+      "supports_metric": false,
+      "observation_key": "agarwal-superai-postmortem-arena-gap"
+    },
+    {
+      "move": 1,
+      "url": "https://gravity.fast/blog/super-ai-postmortem/",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": null,
+      "snippet": "The product shipped. The router worked. The latency was fine. People used it.",
+      "supports_claim": "제품은 돌아갔고 사람들이 썼지만 구조적으로 사업이 되지 못했다(자기보고)",
+      "supports_metric": false,
+      "observation_key": "agarwal-superai-postmortem-worked-not-viable"
+    }
+  ]
+}

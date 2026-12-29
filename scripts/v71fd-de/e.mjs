@@ -150,6 +150,12 @@ if (cmd === 'pairs-both') {
     if (stopped()) { console.log('멈춤', stopped()); process.exitCode = { 'limit-30m': 3, cap: 4, deadline: 5 }[stopped()] ?? 0; break }
   }
 }
+if (cmd === 'probe') {
+  // node e.mjs probe <pairs.jsonl> <out.jsonl> <sonnet|opus> [n=10]  — 같은 n쌍(pairs-both 와 같은 순서)을 한 모델로만. 거절되면 lib 이 문구를 찍는다.
+  const [pf, out, m, n = 10] = args, pairs = readJsonl(pf).sort(ord(process.env.SALT ?? 'v71fd-pb|')).slice(0, Number(n))
+  const r = await pairRun(pairs, out, M[m], 'E-probe-' + m)
+  console.log(JSON.stringify({ model: m, asked: pairs.length, judged: r.length, pass: r.filter((x) => x.pass).length }))
+}
 if (cmd === 'chief-export') {
   // node e.mjs chief-export <prefix> <dir>  검증 30 + 보류 10 무작위(시드 고정) → 섞은 검수지(판정·묶음 가림) + 정답 키 별도
   const [pre, dir] = args, seed = process.env.SALT ?? 'v71fd-chief|'

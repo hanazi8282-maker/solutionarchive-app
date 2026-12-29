@@ -36,7 +36,7 @@ export const IN = {
 }
 export const ORDERS = [1, 2, 3].map((k) => `in/order-${k}.json`)
 // out/ 에 올리는 결과 파일 = OUT 바로 아래 이 이름들(원문 묶음은 여기 안 걸린다)
-export const isResult = (f) => /^(d-full(\.shard-\d+)?\.jsonl|ledger.*\.jsonl|errors.*\.jsonl|review-full-opus(\.acc\.json|\.jsonl)|e-full-.*\.jsonl|halt.*\.json|cli-decision\.json|fails.*\.jsonl|speed\.jsonl)$/.test(f)
+export const isResult = (f) => /^(d-full(\.shard-\d+)?\.jsonl|d-pairs\.jsonl|d-done\.json|ledger.*\.jsonl|errors.*\.jsonl|review-full-opus(\.acc\.json|\.jsonl)|e-full-.*\.jsonl|halt.*\.json|cli-decision\.json|fails.*\.jsonl|speed\.jsonl)$/.test(f)
 const local = (rel) => HOME + rel
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex')
 
@@ -47,11 +47,26 @@ function api(p, init = {}) {
 }
 async function ok(r, what) { if (!r.ok) { const t = (await r.text()).slice(0, 120); throw new Error(`${what} HTTP ${r.status} ${t}`) } return r }
 const enc = (k) => k.split('/').map(encodeURIComponent).join('/')
+// v71fi: 무료 플랜 파일 한도 50MB — 45MB 넘으면 <이름>.partNNN 으로 나눠 올린다(받을 때 이어 붙인다). 결과 파일은 덧붙이기만 해서 조각 수는 늘기만 한다.
+const PART = Number(process.env.V71FD_PART_BYTES ?? 45 * 2 ** 20)
+export const splitParts = (key, buf, max = PART) => (buf.length <= max ? [[key, buf]] : Array.from({ length: Math.ceil(buf.length / max) }, (_, i) => [`${key}.part${String(i).padStart(3, '0')}`, buf.subarray(i * max, (i + 1) * max)]))
 export async function put(key, file) {
-  const body = fs.readFileSync(file)
-  await ok(await api(`/object/${BUCKET}/${enc(key)}`, { method: 'POST', headers: { 'x-upsert': 'true', 'content-type': 'application/octet-stream' }, body }), 'put ' + key)
-  return body.length
+  const buf = fs.readFileSync(file)
+  for (const [k, body] of splitParts(key, buf)) await ok(await api(`/object/${BUCKET}/${enc(k)}`, { method: 'POST', headers: { 'x-upsert': 'true', 'content-type': 'application/octet-stream' }, body }), 'put ' + k)
+  return buf.length
 }
+// 올리는 순서: 멈춘 이유 → 오류 → 나머지. 합친 d-full.jsonl 은 올리지 않는다(버킷의 그 키는 PC 원본 조각이라 덮지 않는다).
+export const pushList = (names, arg) => names.filter((f) => isResult(f) && f !== 'd-full.jsonl' && (!arg || arg.split(',').some((t) => f.includes(t)))).sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1))
+const rank = (f) => (/^halt/.test(f) ? 0 : /^errors/.test(f) ? 1 : 2)
+// 버킷 out/ 키 목록 → 이름별 키(나눠 올린 것이 있으면 조각이 통째 파일보다 우선)
+export function groupParts(keys) {
+  const whole = new Map(), parts = new Map()
+  for (const k of keys) { const m = k.match(/^(.*)\.part(\d{3})$/); if (m) (parts.get(m[1]) ?? parts.set(m[1], []).get(m[1])).push(k); else whole.set(k, [k]) }
+  for (const [n, p] of parts) whole.set(n, p.sort())
+  return whole
+}
+// D 가 끝난 뒤(d-done.json 있음)에는 큰 D 조각·오류·실패 파일을 다시 받지 않는다(전송량).
+export const slimSkip = (name) => /^(d-full.*\.jsonl|errors.*\.jsonl|fails.*\.jsonl)$/.test(name)
 export async function get(key, file) {
   const r = await api(`/object/${BUCKET}/${enc(key)}`)
   if (r.status === 400 || r.status === 404) return null // 없음(첫 실행의 조각 파일 등)
@@ -76,7 +91,8 @@ export function status() {
   const errs = fs.readdirSync(OUT).filter((f) => /^errors.*\.jsonl$/.test(f)).reduce((s, f) => s + readJsonl(OUT + f).length, 0)
   // v71fg-3: 빈 카드 = 본 D 남음(실패 기록 없음) / 재처리 남음(실패 1~2번) / 건너뜀(3번 이상)
   const fc = failCounts(), empty = [...new Set(orders.flat())].filter((id) => !done.has(id)), fresh_left = empty.filter((id) => !fc.has(id)).length, skipped = empty.filter((id) => (fc.get(id) ?? 0) >= 3).length
-  return { fresh_left, retry_left: empty.length - fresh_left - skipped, skipped, total, done: total - left.reduce((a, b) => a + b, 0), d_left: left.reduce((a, b) => a + b, 0), d_left_by_order: left, shards, reviewed: fs.existsSync(OUT + 'review-full-opus.acc.json'), e_total: pairs.length, e_left: pairs.length ? pairs.filter((id) => !(S.has(id) && O.has(id))).length : null, errors: errs, usd: Math.round(spent() * 100) / 100 }
+  const dPart = !dfiles.length && fs.existsSync(OUT + 'd-done.json') ? JSON.parse(fs.readFileSync(OUT + 'd-done.json', 'utf8')) : { fresh_left, retry_left: empty.length - fresh_left - skipped, skipped, total, done: total - left.reduce((a, b) => a + b, 0), d_left: left.reduce((a, b) => a + b, 0), d_left_by_order: left, shards }
+  return { ...dPart, reviewed: fs.existsSync(OUT + 'review-full-opus.acc.json'), e_total: pairs.length, e_left: pairs.length ? pairs.filter((id) => !(S.has(id) && O.has(id))).length : null, errors: errs, usd: Math.round(spent() * 100) / 100 }
 }
 
 export function mergeRows(files) {
@@ -86,7 +102,7 @@ export function mergeRows(files) {
 }
 
 export function report() {
-  const d = readJsonl(OUT + 'd-full.jsonl'), F = ['goal', 'method', 'result', 'industry', 'size', 'context', 'why', 'works_if', 'fails_if', 'stage', 'scene']
+  const d = dAll(), F = ['goal', 'method', 'result', 'industry', 'size', 'context', 'why', 'works_if', 'fails_if', 'stage', 'scene']
   const fill = Object.fromEntries(F.map((f) => { const c = { 인용: 0, '원문 없음': 0, 추론: 0, 기타: 0 }; for (const x of d) { const s = x.status?.[f] ?? '원문 없음'; c[s === '인용' ? '인용' : s === '원문 없음' ? '원문 없음' : /추론/.test(s) ? '추론' : '기타']++ } return [f, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, d.length ? Math.round((1000 * v) / d.length) / 10 : 0]))] }))
   const stage = {}; for (const x of d) { const v = x.stage?.v ?? 'null'; stage[v] = (stage[v] ?? 0) + 1 }
   const acc = fs.existsSync(OUT + 'review-full-opus.acc.json') ? JSON.parse(fs.readFileSync(OUT + 'review-full-opus.acc.json', 'utf8')) : null
@@ -113,6 +129,12 @@ export function decide(st, { stop = false, chain = 0, maxChain = Number(process.
 export function after({ phase, d_left, e_left, now_left = null, usd = 0, cap = 300, exhausted = false, limitZero = 0 }, rcs) {
   if (phase === 'done') return { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'done' }
   const zero = now_left != null && Number(now_left) >= Number(phase === 'D' ? d_left : e_left)
+  // v71fi: E 는 '새 카드 수'가 아니라 남은 쌍 수로 정한다. 남은 쌍이 있는데 0쌍인 실행이 3번 이어지면 이유를 적고 멈춘다.
+  // 마감(rc 5, 야간 쉼 포함)으로 0쌍인 것은 고장이 아니라 연속 횟수에 안 넣는다(그대로 유지).
+  if (phase === 'E' && zero) {
+    const night = rcs.includes(5), n = Number(limitZero) + (night ? 0 : 1), why = rcs.includes(3) ? 'e-zero-limit' : night ? 'e-zero-deadline' : rcs.length ? 'e-zero-rc' + rcs.join('-') : 'e-zero-job-failed'
+    return n >= 3 ? { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: why + '-3', limit_zero: n } : { dispatch: true, sleep: rcs.includes(3) ? 3600 : 600, prev_d_left: '', prev_e_left: '', why, limit_zero: n }
+  }
   if (zero && rcs.includes(3) && !exhausted) return Number(limitZero) + 1 >= 3 ? { dispatch: false, sleep: 0, prev_d_left: '', prev_e_left: '', why: 'limit-zero-3', limit_zero: Number(limitZero) + 1 } : { dispatch: true, sleep: 3600, prev_d_left: '', prev_e_left: '', why: 'limit-zero', limit_zero: Number(limitZero) + 1 }
   // v71fg-3: D 새 결과 0장이어도 본 D·재처리가 다 끝났으면(남은 건 원문 없음·3번 실패) 연쇄를 멈추지 않고 E 로 넘긴다(다음 plan 이 prev_d_left 같음 → E, cli 게이트 거침)
   if (phase === 'D' && exhausted && now_left != null && Number(now_left) >= Number(d_left)) return { dispatch: true, sleep: 0, prev_d_left: String(now_left), prev_e_left: '', why: 'd-exhausted' }
@@ -255,7 +277,7 @@ if (cmd === 'after') {
   // v71fg-3: D 실행마다 속도 한 줄(speed.jsonl, next 잡이 올림) — 다음 plan 의 조각 수 판정 근거
   const sp = E.PHASE === 'D' && E.RUN_T0 ? speedRow({ n: E.N || 3, t0: E.RUN_T0, t1: new Date().toISOString(), run_id: E.GITHUB_RUN_ID ?? '' }, dRows, allOf(/^errors.*\.jsonl$/), ledger) : null
   if (sp) fs.appendFileSync(OUT + 'speed.jsonl', JSON.stringify({ ...sp, retry: E.RETRY || '' }) + '\n')
-  const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 빈 카드: 본 D 남음 ${st.fresh_left} / 재처리 남음 ${st.retry_left} / 3번 실패 건너뜀 ${st.skipped} ·${sp ? ` 조각 ${sp.n}${E.RETRY ? '(재처리)' : ''} 낮 시간 ${sp.hours}h 중앙값 카드 ${sp.cards_h}/h 한도 오류 ${sp.limit_h}/h 오류 줄 ${sp.err_h}/h 장당 $${sp.usd_card} ·` : ''} 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? `예(1시간 뒤, 한도${a.why === 'limit-zero' ? ` 0장 ${a.limit_zero}/3번째` : ''})` : '예') : '아니오(' + a.why + ')'}` + cost
+  const line = `누적 ${st.done}/${st.total} · 조각별 ${Object.entries(st.shards).map(([f, n]) => (f.match(/shard-(\d+)/)?.[0] ?? 'pc') + ' ' + n).join(' / ')} · E ${st.e_total - (st.e_left ?? st.e_total)}/${st.e_total} · 실패(누적 오류 줄) ${st.errors} · 빈 카드: 본 D 남음 ${st.fresh_left} / 재처리 남음 ${st.retry_left} / 3번 실패 건너뜀 ${st.skipped} ·${sp ? ` 조각 ${sp.n}${E.RETRY ? '(재처리)' : ''} 낮 시간 ${sp.hours}h 중앙값 카드 ${sp.cards_h}/h 한도 오류 ${sp.limit_h}/h 오류 줄 ${sp.err_h}/h 장당 $${sp.usd_card} ·` : ''} 누적 $${st.usd} · 이번 단계 ${E.PHASE} 종료코드 [${rcs.join(',')}] · 다음 실행 ${a.dispatch ? (a.sleep ? `예(${a.sleep / 60}분 뒤, ${a.why}${a.limit_zero ? ` ${a.limit_zero}/3번째` : ''})` : '예') : '아니오(' + a.why + ')'}` + (E.PHASE === 'D' ? cost : '')
   // v71fg-2: D 끝 시점 한 줄에 칸별 검수(첫 E 실행이 검수한다)와 E 에 쓴 CLI 버전
   const acc = fs.existsSync(OUT + 'review-full-opus.acc.json') ? JSON.parse(fs.readFileSync(OUT + 'review-full-opus.acc.json', 'utf8')) : null
   const cd = fs.existsSync(OUT + 'cli-decision.json') ? JSON.parse(fs.readFileSync(OUT + 'cli-decision.json', 'utf8')) : null
@@ -294,13 +316,40 @@ if (cmd === 'pull') {
     console.log('in 받음·대조 통과', want)
   }
   if (want === 'out' || want === 'all' || want === 'plan') {
-    let n = 0; for (const k of await list('out/')) if (isResult(k.slice(4))) { await get(k, OUT + k.slice(4)); n++ }
-    console.log('out 받음', n)
+    const g = groupParts(await list('out/')), slim = want === 'plan' && g.has('out/d-done.json')
+    let n = 0
+    for (const [full, keys] of g) {
+      const name = full.slice(4); if (!isResult(name) || (slim && slimSkip(name))) continue
+      const bufs = []; for (const k of keys) { const b = await get(k, OUT + name); if (!b) throw new Error('없음 ' + k); bufs.push(b) }
+      if (bufs.length > 1) fs.writeFileSync(OUT + name, Buffer.concat(bufs))
+      n++
+    }
+    console.log('out 받음', n, slim ? '(D 조각 생략)' : '')
   }
 }
 if (cmd === 'push-out') {
-  let n = 0; for (const f of fs.readdirSync(OUT)) if (isResult(f) && (!arg || arg.split(',').some((t) => f.includes(t)))) { await put('out/' + f, OUT + f); n++ }
-  console.log('out 올림', n, new Date().toISOString())
+  // 파일 하나가 실패해도 나머지는 계속 올리고, 마지막에 실패로 끝낸다.
+  let n = 0; const bad = []
+  for (const f of pushList(fs.readdirSync(OUT), arg)) { try { await put('out/' + f, OUT + f); n++ } catch (e) { bad.push(f); console.log('올리기 실패', f, String(e.message).slice(0, 160)) } }
+  console.log('out 올림', n, '실패', bad.length, new Date().toISOString())
+  if (bad.length) process.exitCode = 1
+}
+if (cmd === 'out-ls') {
+  // 버킷에 실제로 생겼는지 확인용: 이름·바이트만(내용 없음)
+  const r = await ok(await api(`/object/list/${BUCKET}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prefix: 'out/', limit: 1000 }) }), 'list out/')
+  for (const x of await r.json()) if (x.id && (!arg || x.name.includes(arg))) console.log('버킷', x.name, x.metadata?.size, x.updated_at)
+}
+if (cmd === 'slim') {
+  // E 용 작은 파일: 쌍에 나오는 카드의 D 줄만(d-pairs.jsonl) + D 최종 건수(d-done.json). D 조각이 로컬에 있을 때만 만든다.
+  if (fs.existsSync(OUT + 'd-done.json') && fs.existsSync(OUT + 'd-pairs.jsonl')) console.log('slim 있음')
+  else {
+    const st = status(), need = new Set(readJsonl(OUT + 'pairs-v2pool.jsonl').flatMap((p) => [p.win.id, p.lose.id])), rows = dAll().filter((x) => need.has(x.id))
+    if (!rows.length) throw new Error('D 조각이 없어 d-pairs 를 만들 수 없다')
+    fs.writeFileSync(OUT + 'd-pairs.jsonl', rows.map((x) => JSON.stringify(x)).join('\n') + '\n')
+    const { total, done, d_left, d_left_by_order, shards, fresh_left, retry_left, skipped } = st
+    fs.writeFileSync(OUT + 'd-done.json', JSON.stringify({ total, done, d_left, d_left_by_order, shards, fresh_left, retry_left, skipped }))
+    console.log('slim 만듦', JSON.stringify({ d_pairs: rows.length, need: need.size, d_left }))
+  }
 }
 if (cmd === 'status') console.log(JSON.stringify(status()))
 if (cmd === 'merge') {
@@ -372,5 +421,13 @@ if (cmd === 'selftest') {
   assert.equal(after({ phase: 'D', d_left: 10, now_left: 10, limitZero: 1 }, [3]).limit_zero, 2); assert.equal(after({ phase: 'D', d_left: 10, now_left: 10, limitZero: 2 }, [3]).dispatch, false); assert.equal(after({ phase: 'D', d_left: 10, now_left: 10, limitZero: 2 }, [3]).why, 'limit-zero-3')
   assert.equal(after({ phase: 'D', d_left: 10, now_left: 8, limitZero: 2 }, [3]).why, 'limit'); assert.equal(after({ phase: 'D', d_left: 10, now_left: 10 }, [0]).why, 'no-new')
   assert.equal(errClass({ kind: 'exit', msg: 'exit 1 [claude-code:unrecognized_model]' }), '5-model-unrecognized')
+  // v71fi: E 0쌍은 3번 연속이면 멈춤, 마감(5)은 횟수에 안 넣음, 업로드 순서·합친 파일 제외·나눠 올리기
+  assert.equal(after({ phase: 'E', e_left: 9, now_left: 9 }, [3]).sleep, 3600); assert.equal(after({ phase: 'E', e_left: 9, now_left: 9 }, []).why, 'e-zero-job-failed')
+  assert.equal(after({ phase: 'E', e_left: 9, now_left: 9, limitZero: 2 }, [0]).dispatch, false); assert.equal(after({ phase: 'E', e_left: 9, now_left: 9, limitZero: 2 }, [5]).dispatch, true)
+  assert.equal(after({ phase: 'E', e_left: 9, now_left: 3 }, [0]).prev_e_left, '9')
+  assert.deepEqual(pushList(['d-full.jsonl', 'ledger.e.jsonl', 'errors.e.jsonl', 'halt.e.json', 'order-1.json'], ''), ['halt.e.json', 'errors.e.jsonl', 'ledger.e.jsonl'])
+  assert.deepEqual(splitParts('k', Buffer.from('abcde'), 2).map(([k, b]) => [k, String(b)]), [['k.part000', 'ab'], ['k.part001', 'cd'], ['k.part002', 'e']])
+  assert.deepEqual([...groupParts(['out/a', 'out/a.part001', 'out/a.part000', 'out/b'])], [['out/a', ['out/a.part000', 'out/a.part001']], ['out/b', ['out/b']]])
+  assert.ok(slimSkip('d-full.shard-0.jsonl') && !slimSkip('d-pairs.jsonl') && isResult('d-done.json'))
   console.log('selftest ok')
 }

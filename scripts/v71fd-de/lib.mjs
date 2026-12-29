@@ -44,7 +44,11 @@ let failRun = 0
 const BURST = Number(process.env.V71FD_BURST ?? 3)
 // 로그(공개 리포 Actions)에는 종류만, 자세한 메시지(자른 것)는 비공개 OUT/errors*.jsonl 에만.
 export const errKind = (m) => (/^JSON 아님/.test(m) ? 'json' : /비용 상한/.test(m) ? 'cap' : /^멈춤/.test(m) ? 'halt' : LIMIT.test(m) ? 'limit' : /^exit /.test(m) ? 'exit' : 'other')
-export const logErr = (unit, e) => { fs.appendFileSync(ERRS, JSON.stringify({ at: new Date().toISOString(), unit: sha(String(unit)).slice(0, 12), kind: errKind(e.message), msg: e.message.slice(0, 300) }) + '\n'); return errKind(e.message) }
+// v71fi: 거절 문구를 공개 로그에도 남길 때 쓰는 가림. json 오류는 모델 답(원문 조각)이 들어 있어 절대 찍지 않는다.
+export const safeMsg = (m) => String(m ?? '').replace(/sk-[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{32,}/g, '***').replace(/[^\s@]+@[^\s@]+/g, '***').replace(/\s+/g, ' ').slice(0, 400)
+const shown = new Set()
+const showOnce = (e) => { const k = errKind(e.message), m = safeMsg(e.message); if (k === 'json' || k === 'halt' || shown.has(m) || shown.size >= 5) return; shown.add(m); console.log('거절 문구', k, m) }
+export const logErr = (unit, e) => { showOnce(e); fs.appendFileSync(ERRS, JSON.stringify({ at: new Date().toISOString(), unit: sha(String(unit)).slice(0, 12), kind: errKind(e.message), msg: e.message.slice(0, 400) }) + '\n'); return errKind(e.message) }
 // v71fg-3: 카드 단위 실패 기록(비공개 OUT/fails*.jsonl, id·사유 종류만). 3번 쌓인 카드는 재처리에서 건너뛴다(d.mjs). 한도·멈춤은 카드 탓이 아니라 안 센다.
 const FAILS = OUT + 'fails' + TAG + '.jsonl'
 export const recordFail = (ids, why) => { if (ids.length) fs.appendFileSync(FAILS, ids.map((id) => JSON.stringify({ at: new Date().toISOString(), id, why })).join('\n') + '\n') }
@@ -95,7 +99,7 @@ function llm0({ model, system, user, stage, unit, timeoutMs = 900000 }) {
       clearTimeout(t)
       let j; try { j = JSON.parse(out) } catch { return reject(new Error(`exit ${code} ${err.slice(0, 300)} ${out.slice(0, 300)}`)) }
       fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), stage, unit, usd: j.total_cost_usd, model, turns: j.num_turns, ...(process.env.V71FD_CLI ? { cli: process.env.V71FD_CLI } : {}), tok: j.modelUsage && Object.fromEntries(Object.entries(j.modelUsage).map(([m, u]) => [m, [u.inputTokens, u.outputTokens, u.cacheReadInputTokens, u.cacheCreationInputTokens, u.costUSD]])) }) + '\n') // tok = 모델별 [입력, 출력, 캐시 읽기, 캐시 쓰기, 비용] — 12/17 비용 진단용
-      if (j.is_error) return reject(new Error(String(j.result).slice(0, 300)))
+      if (j.is_error) return reject(new Error((String(j.result).slice(0, 220) + ` [status ${j.api_error_status ?? '-'} ${j.subtype ?? ''}]` + (err ? ' stderr: ' + err.trim().slice(0, 120) : '')).slice(0, 400))) // v71fi: 거절 원인 판별용
       resolve(j.result)
     })
     p.stdin.end(user)

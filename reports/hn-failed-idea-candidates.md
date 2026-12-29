@@ -759,3 +759,15 @@
 - 작성일: 2026-12-23
 
 > It was two different studies they tried to pool together that were quite different. The athletes had 15+ years of 10+ hours a week of endurance training, seems like a lot. But also, they excluded any athlete that had a previous AF experience, so it really only says "we failed to detect an association of newly developed AF after 15 years of previous very heavy exercise. we have no data on association with exercise in those first 15 years".
+
+## HN 51081806
+
+- 판정: (미검토)
+- 매칭: `we failed`
+- 원본: https://news.ycombinator.com/item?id=51081806
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-29 UTC)
+- 스레드: Ask HN: Why don't tech workers have a strong union?
+- 작성자: fuussssip
+- 작성일: 2026-12-28
+
+> Because we failed to recognize we needed it when we had the power to build it easily.

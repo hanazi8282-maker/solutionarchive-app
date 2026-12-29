@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const { lastSlot, judgeRuns, nextSlotAfter, scheduledWorkflows, runWatchdog, workflowLandedAt, pushWithoutBotToken, judgeDelay, GATED, GRACE_MS, GRACE_OVERRIDE_MS, graceFor, FREQUENT_CRON } = await import('./cron-watchdog.mjs')
+const { lastSlot, judgeRuns, nextSlotAfter, scheduledWorkflows, runWatchdog, workflowLandedAt, pushWithoutBotToken, GATED, GRACE_MS, GRACE_OVERRIDE_MS, graceFor, FREQUENT_CRON } = await import('./cron-watchdog.mjs')
 const { tokenExpiryAlert } = await import('../lib/threads/token.ts')
 
 let passed = 0
@@ -40,17 +40,6 @@ ok('slot — 주간 크론은 확인 불가(null)', lastSlot('0 19 * * 0', NOW) 
 // ── 2) 실행 판정 ───────────────────────────────────────────────
 const slot = new Date('2026-09-15T20:17:00Z')
 const run = (over) => ({ created_at: '2026-09-15T20:19:00Z', status: 'completed', conclusion: 'success', html_url: 'https://gh/run/1', ...over })
-{ // v71fi 3번 — 지연 판정
-  const at = (h) => new Date(slot.getTime() + h * 3600_000)
-  const r = (h, id = h) => run({ id, created_at: at(h).toISOString() })
-  const until = slot.getTime() + 10 * 3600_000
-  ok('지연 — 창 밖 11h 실행은 그 슬롯의 지각', judgeDelay(slot, [r(11)], until, at(20))?.late?.id === 11)
-  ok('지연 — 직전까지 돌던 크론이 아직 안 떴으면 대기', judgeDelay(slot, [r(-24)], until, at(11))?.pending === true)
-  ok('지연 — 12h 넘게 안 뜨면 미발화', judgeDelay(slot, [r(-24)], until, at(13)) === null)
-  ok('지연 — 살아 있던 증거가 없으면 미발화', judgeDelay(slot, [], until, at(6)) === null)
-  ok('지연 — 다음 날 실행은 지각이 아니다', judgeDelay(slot, [r(24)], until, at(25)) === null)
-  ok('꺼 둔 워크플로 2개', Object.keys(GATED).join() === 'source-discover.yml,product-discover-v2.yml')
-}
 ok('판정 — 성공', judgeRuns('a.yml', slot, [run()]) === null)
 ok('판정 — 실행 없음 = 미발화', judgeRuns('a.yml', slot, [])?.missing === true)
 ok('판정 — 어제 실행만 있으면 미발화', judgeRuns('a.yml', slot, [run({ created_at: '2026-09-14T20:20:00Z' })])?.line.includes('미발화'))
@@ -75,16 +64,16 @@ ok('판정 — 24h 지난 실행은 다음 슬롯 것 = 이 슬롯은 미발화'
   ok('다중 슬롯 — s2 지연 실행(2h)은 s2 를 채운다', judgeRuns('nightly-extract.yml', s2, [run({ created_at: '2026-09-15T05:40:00Z' })], nextSlotAfter(ex, s2)) === null)
 }
 
-// nightly-extract 유예 10시간 + 순서 짝짓기 (2026-10-01·02 실측: 4~7시간 늦게 떠서 성공).
-ok('유예 — nightly-extract·nightly-review-collect·nightly-relevance 만 10시간', graceFor('nightly-extract.yml') === 10 * 3600_000 && graceFor('nightly-relevance.yml') === 10 * 3600_000 && graceFor('daily-cmo-loop.yml') === GRACE_MS && Object.keys(GRACE_OVERRIDE_MS).length === 3, JSON.stringify(GRACE_OVERRIDE_MS))
-ok('유예 — 문구에 파일별 시간', judgeRuns('nightly-extract.yml', slot, [], undefined, { grace: graceFor('nightly-extract.yml') })?.line.includes('10시간 넘게 지연'))
+// nightly-extract 유예 12시간 + 순서 짝짓기 (2026-10-01·02 실측: 4~7시간 늦게 떠서 성공).
+ok('유예 — nightly-extract·nightly-review-collect·nightly-relevance (+bottleneck-watch)만 12시간', graceFor('nightly-extract.yml') === 12 * 3600_000 && graceFor('nightly-relevance.yml') === 12 * 3600_000 && graceFor('daily-cmo-loop.yml') === GRACE_MS && Object.keys(GRACE_OVERRIDE_MS).length === 4, JSON.stringify(GRACE_OVERRIDE_MS))
+ok('유예 — 문구에 파일별 시간', judgeRuns('nightly-extract.yml', slot, [], undefined, { grace: graceFor('nightly-extract.yml') })?.line.includes('12시간 넘게 지연'))
 {
   const ex = "on:\n  schedule:\n    - cron: '33 18 * * *'\n    - cron: '33 3 * * *'\n    - cron: '33 9 * * *'\n"
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watchdog-ex-'))
   fs.writeFileSync(path.join(dir, 'nightly-extract.yml'), ex)
   const NOW_EX = new Date('2026-10-02T21:53:00Z')
   const G = graceFor('nightly-extract.yml')
-  ok('유예 10h — 21:53 감시는 어제 18:33 · 오늘 03:33 · 오늘 09:33 을 본다',
+  ok('유예 12h — 21:53 감시는 어제 18:33 · 오늘 03:33 · 오늘 09:33 을 본다',
     ['33 18 * * *', '33 3 * * *', '33 9 * * *'].map((c) => iso(lastSlot(c, NOW_EX, G))).join() === '2026-10-01T18:33:00.000Z,2026-10-02T03:33:00.000Z,2026-10-02T09:33:00.000Z')
   const r = (id, at) => ({ id, created_at: at, status: 'completed', conclusion: 'success', html_url: `https://gh/run/${id}` })
   // 10-01 22:51 (s1 +4h18m) · 10-02 10:00 (s2 +6h27m — 다음 슬롯 09:33 을 넘었다) · 10-02 15:56 (s3 +6h23m)
@@ -99,13 +88,11 @@ ok('유예 — 문구에 파일별 시간', judgeRuns('nightly-extract.yml', slo
   let e = await run(real)
   ok('extract 실측 지연(4~7h) — 경보 없음', e.code === 0, JSON.stringify(e.problems))
   e = await run([real[0], real[2]])
-  ok('extract s2 미발화 — s3 실행이 메우지 못하고 정확히 1건', e.problems.length === 1 && e.problems[0].includes('미발화 또는 10시간'), JSON.stringify(e.problems))
+  ok('extract s2 미발화 — s3 실행이 메우지 못하고 정확히 1건', e.problems.length === 1 && e.problems[0].includes('미발화 또는 12시간'), JSON.stringify(e.problems))
   e = await run([real[0], r(4, '2026-10-02T09:40:00Z')])
   ok('extract s2 미발화 + s3 정시 — 건수 모자람은 반드시 1건으로 뜬다', e.problems.length === 1, JSON.stringify(e.problems))
-  e = await run([real[0], r(2, '2026-10-02T13:34:00Z'), real[2]])
-  ok('extract s2 10h 넘게 늦게 뜨고 성공 — 지연(경보 아님)', e.code === 0, JSON.stringify(e.problems))
-  e = await run([real[0], { ...r(2, '2026-10-02T13:34:00Z'), conclusion: 'failure' }, real[2]])
-  ok('extract s2 늦게 뜨고 실패 — 경보', e.problems.length === 1 && e.problems[0].includes('지연'), JSON.stringify(e.problems))
+  e = await run([real[0], r(2, '2026-10-02T15:40:00Z'), real[2]])
+  ok('extract s2 12h 넘게 지연 — 경보', e.problems.some((p) => p.includes('2026-10-02 03:33')), JSON.stringify(e.problems))
   fs.rmSync(dir, { recursive: true, force: true })
 }
 // nightly-relevance — v30 §5 재시도 크론(r1 02:03Z · r2 06:03Z). 정규 19:03Z 실측 지연 2.7~4.7h, r1 이 4시간 넘게 늦어도 오경보 없이.
@@ -175,7 +162,7 @@ const fakeVcs = (added = OLD, { shallow = false, throws = null } = {}) => {
   fn.calls = calls
   return fn
 }
-async function scenario({ runs = [runA()], ghStatus = 200, tokenRows = [tok(30)], sbStatus = 200, env = ENV, dry = false, dir = tmp, vcs = fakeVcs() }) {
+async function scenario({ runs = [runA(), runA({ created_at: '2026-09-14T12:30:00Z' })], ghStatus = 200, tokenRows = [tok(30)], sbStatus = 200, env = ENV, dry = false, dir = tmp, vcs = fakeVcs() }) {
   const urls = []
   const records = []
   const logs = []
@@ -191,10 +178,27 @@ async function scenario({ runs = [runA()], ghStatus = 200, tokenRows = [tok(30)]
   return { ...r, urls, records, logs, vcs }
 }
 
+{ // v71fi — 하루 1슬롯: 아직 안 뜬 슬롯은 지연, 다음 감시가 직전 슬롯을 다시 본다
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watchdog-late-'))
+  fs.writeFileSync(path.join(dir, 'x.yml'), "on:\n  schedule:\n    - cron: '13 17 * * *'\n")
+  const at = async (now, runs) => (await runWatchdog({
+    now: new Date(now), env: { GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'gh', NEXT_PUBLIC_SUPABASE_URL: 'https://sb.test', SUPABASE_SERVICE_ROLE_KEY: 'k' },
+    workflowsDir: dir, dry: true, log: () => {}, git: (a) => (a.includes('--is-shallow-repository') ? 'false' : '2026-01-01T00:00:00+00:00'),
+    fetchImpl: async (url) => new Response(JSON.stringify(String(url).includes('api.github.com') ? { workflow_runs: runs } : [{ expires_at: iso(Date.parse(now) + 30 * DAY), user_id: 'u1' }]), { status: 200 }),
+  })).problems.filter((p) => p.startsWith('x.yml'))
+  const r = (created_at, conclusion = 'success') => ({ id: created_at, created_at, status: 'completed', conclusion })
+  const d1 = r('2026-10-01T18:00:00Z'), d3 = r('2026-10-03T18:00:00Z')
+  ok('지연 — 4~12h 안 뜬 슬롯은 경보 아님', (await at('2026-10-02T21:53:00Z', [d1])).length === 0)
+  ok('지연 — 끝내 안 뜬 직전 슬롯은 다음 감시가 올린다', (await at('2026-10-03T21:53:00Z', [d1, d3]))[0]?.includes('2026-10-02 17:13'))
+  ok('지연 — 늦게 떠서 성공하면 경보 없음', (await at('2026-10-03T21:53:00Z', [d1, r('2026-10-03T01:00:00Z'), d3])).length === 0)
+  ok('지연 — 늦게 떠서 실패하면 다음 감시가 올린다', (await at('2026-10-03T21:53:00Z', [d1, r('2026-10-03T01:00:00Z', 'failure'), d3]))[0]?.includes('failure'))
+  fs.rmSync(dir, { recursive: true, force: true })
+}
+ok('꺼 둔 워크플로 2개', Object.keys(GATED).join() === 'source-discover.yml,product-discover-v2.yml')
 let s = await scenario({})
 ok('통합 정상 — exit 0', s.code === 0, JSON.stringify(s.problems))
 ok('통합 정상 — Notion 행 안 씀', s.records.length === 0)
-ok('통합 — GitHub 조회는 schedule 이벤트·예정 시각 이후', s.urls[0].includes('/actions/workflows/a.yml/runs?event=schedule') && s.urls[0].includes(encodeURIComponent('>=2026-09-14T06:17:00.000Z')), s.urls[0])
+ok('통합 — GitHub 조회는 schedule 이벤트·예정 시각 이후', s.urls[0].includes('/actions/workflows/a.yml/runs?event=schedule') && s.urls[0].includes(encodeURIComponent('>=2026-09-14T12:16:00.000Z')), s.urls[0])
 ok('통합 — access_token 을 조회하지 않는다', s.urls.some((u) => u.includes('api_tokens')) && !s.urls.some((u) => u.includes('access_token')))
 ok('통합 정상 — 실행이 있으면 도입 시각을 캐지 않는다', s.vcs.calls.length === 0, JSON.stringify(s.vcs.calls))
 ok('통합 — 판정 슬롯을 로그에 남긴다', s.logs.some((l) => l.includes('판정 슬롯 2026-09-15 12:17 UTC')), JSON.stringify(s.logs))
@@ -216,7 +220,7 @@ s = await scenario({ runs: [] })
 ok('통합 미발화 — 막힌것에 워크플로 이름', s.code === 1 && s.records[0]?.blocked.includes('a.yml') && s.records[0]?.blocked.includes('미발화'))
 ok('통합 미발화만 — 사람판단필요 false(v17: 막힘 사실)', s.records[0]?.needsHuman === false)
 
-s = await scenario({ runs: [runA({ conclusion: 'failure' })], tokenRows: [tok(3)] })
+s = await scenario({ runs: [runA({ conclusion: 'failure' }), runA({ created_at: '2026-09-14T12:30:00Z' })], tokenRows: [tok(3)] })
 ok('통합 두 가지 동시 — 둘 다 올라감', s.problems.length === 2 && s.records[0]?.blocked.split('\n').length === 2)
 
 s = await scenario({ ghStatus: 500 })
@@ -305,7 +309,7 @@ fs.rmSync(tmp, { recursive: true, force: true })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watchdog-rc-'))
   fs.writeFileSync(path.join(dir, 'nightly-review-collect.yml'), real)
   const NOW_RC = new Date('2026-10-08T21:53:00Z')
-  ok('review-collect — 유예 10시간·짝짓기 대상', graceFor('nightly-review-collect.yml') === 10 * 3600_000 && 'nightly-review-collect.yml' in GRACE_OVERRIDE_MS)
+  ok('review-collect — 유예 12시간·짝짓기 대상', graceFor('nightly-review-collect.yml') === 12 * 3600_000 && 'nightly-review-collect.yml' in GRACE_OVERRIDE_MS)
   ok('review-collect — 실제 파일 cron 6줄', scheduledWorkflows(dir)[0]?.crons.length === 6, JSON.stringify(scheduledWorkflows(dir)))
   const r = (id, at) => ({ id, created_at: at, status: 'completed', conclusion: 'success', html_url: `https://gh/run/${id}` })
   const run = (runs) => runWatchdog({

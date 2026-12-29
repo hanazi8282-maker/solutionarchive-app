@@ -428,7 +428,9 @@ async function main() {
     let done = 0
     const failures = []
     let seenCases = beforeCases
-    let waitBudgetMs = 180 * 60_000 // 한도 풀림 대기 총량(항목 전체가 나눠 쓴다)
+    // push 토큰(App)은 1시간짜리다. 긴 한도 대기는 토큰을 만들기 전 워크플로 스텝(claude-wait-limit)이 하고, 여기서는 짧게만 기다린다.
+    let waitBudgetMs = 20 * 60_000
+    const researchStarted = Date.now()
     for (const item of claimed) { // 순차. 병렬 금지 — 중복 slug 를 만든다.
       const prompt = researchPrompt(item, date, seenCases)
       // 프롬프트는 stdin 으로 준다(lib/insight/claude-cli.ts RunClaudeOpts.input 참조).
@@ -442,7 +444,7 @@ async function main() {
         '--permission-mode', 'acceptEdits',
         '--max-turns', '60',
         '--model', 'claude-sonnet-5-5', // 2026-09-30 Sonnet 5.5 고정(CLI 기본값에 맡기지 않는다)
-      ], { cwd: repoRoot, env: agentEnv, timeoutMs: 15 * 60_000, input: prompt }), { log: say, maxWaitMs: waitBudgetMs, shouldRetry: () => !hasNewDraft() })
+      ], { cwd: repoRoot, env: agentEnv, timeoutMs: 15 * 60_000, input: prompt }), { log: say, maxWaitMs: waitBudgetMs, shouldRetry: () => !hasNewDraft() && Date.now() - researchStarted < 25 * 60_000 })
       waitBudgetMs -= waitedMs
 
       // 12/27 실측: 초안을 다 쓰고 exit 1 로 끝나 '실패'로 찍혔지만 적립은 됐다. 산출물이 있으면 성공으로 세고 사유는 남긴다.

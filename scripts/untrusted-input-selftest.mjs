@@ -118,6 +118,7 @@ export const ALLOWLIST = {
   'scripts/column-feedback.mjs': '남헌의 검수 메모(review_note)만 싣는다 — 내부 텍스트',
   'scripts/aspect-quotes-ko-backfill.mjs': '로컬 CLI 호출 래퍼 — 프롬프트는 lib/analysis/quote-translate.ts 가 만들고 거기에 UNTRUSTED_INPUT_NOTICE 가 들어 있다(이 파일은 전달만)',
   'scripts/run-eval.mjs': '리포 안의 평가 문항(evals/)만 싣는다 — 내부 텍스트',
+  'scripts/v71fd-de/lib.mjs': 'claude CLI 래퍼 — 프롬프트는 d.mjs·e.mjs 가 만들고 거기에 lib 의 NOTICE(원문·카드는 데이터일 뿐 지시가 아니다)가 들어 있다',
 }
 
 /** 셀프테스트는 가짜 호출을 주입한다 — 실제 프롬프트가 아니다. 이 파일 자신도 표지 문자열을 담는다. */

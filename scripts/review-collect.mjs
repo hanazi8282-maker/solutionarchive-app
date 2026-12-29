@@ -19,7 +19,7 @@
 
 import fs from 'node:fs/promises'
 import { createClient } from '../lib/supabase/server.ts'
-import { exitDecision } from '../lib/review/exit-policy.mjs'
+import { countRan, exitDecision, recordOutcome } from '../lib/review/exit-policy.mjs'
 import { USER_AGENT } from '../lib/review/runner.ts'
 import { LEGACY_SLOTS, collectWithRamp, plannedSourcesForSlot, slotIndexOf, stepPctRamps } from '../lib/review/ramp.ts'
 import { createReviewStore } from '../lib/review/store.ts'
@@ -489,11 +489,11 @@ for (const sourceKey of sourceKeys) {
   }
 
   // 차단(403/429)은 실패로 센다. 잡이 초록불이면 아무도 안 본다.
-  if (fatal || (result?.stats.blockedResponses ?? 0) > 0) failures.push(sourceKey)
-  else if ((result?.stats.blockedResponses ?? 0) > 0) blockedOnly.push(sourceKey)
+  recordOutcome({ key: sourceKey, fatal, blocked: result?.stats.blockedResponses ?? 0, failures, blockedOnly })
   sourceResults.push({
     key: sourceKey,
     fatal,
+    requests: result?.requests ?? 0,
     skipped: result?.skipped ?? false,
     skipReason: result?.skipReason ?? null,
     stats: result?.stats ?? null,
@@ -665,7 +665,7 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 }
 
 // 종료 판정은 lib/review/exit-policy.mjs — 사이트 한 곳의 차단은 경고, 전부 막히거나 다른 실패가 있으면 실패.
-const ran = sourceResults.filter((s) => !s.skipped).length
+const ran = countRan(sourceResults)
 const decision = exitDecision({ failures, blockedOnly, ran })
 if (decision.warn) console.log(`::warning title=source-blocked::막힌 소스 ${blockedOnly.length}곳: ${blockedOnly.join(', ')}`)
 process.exit(decision.fail ? 1 : 0)

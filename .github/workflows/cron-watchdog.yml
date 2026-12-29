@@ -52,5 +52,8 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NOTION_API_TOKEN: ${{ secrets.NOTION_API_TOKEN }}
+          # 일부러 꺼 둔 워크플로는 감시에서 뺀다(비밀 아님 — 리포 변수).
+          COMMUNITY_FINGERPRINT_ENABLED: ${{ vars.COMMUNITY_FINGERPRINT_ENABLED }}
+          PRODUCT_DISCOVER_V2_ENABLED: ${{ vars.PRODUCT_DISCOVER_V2_ENABLED }}
           # ⛔ THREADS_ACCESS_TOKEN 을 넣지 않는다. 만료 시각만 DB 에서 읽는다.
         run: node scripts/cron-watchdog.mjs

@@ -42,6 +42,7 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { resolveClaudeBinary, runClaude } from '../lib/insight/claude-cli.ts'
+import { claudeOk, runWithRetry } from '../lib/insight/claude-retry.mjs'
 import { UNTRUSTED_INPUT_NOTICE } from '../lib/llm/untrusted-input.ts'
 import { createTracker } from './agent-status.mjs'
 import { recordStatusLog, kstDate } from './notion-status-log.mjs'
@@ -427,20 +428,28 @@ async function main() {
     let done = 0
     const failures = []
     let seenCases = beforeCases
+    // push 토큰(App)은 1시간짜리다. 긴 한도 대기는 토큰을 만들기 전 워크플로 스텝(claude-wait-limit)이 하고, 여기서는 짧게만 기다린다.
+    let waitBudgetMs = 20 * 60_000
+    const researchStarted = Date.now()
     for (const item of claimed) { // 순차. 병렬 금지 — 중복 slug 를 만든다.
       const prompt = researchPrompt(item, date, seenCases)
       // 프롬프트는 stdin 으로 준다(lib/insight/claude-cli.ts RunClaudeOpts.input 참조).
-      const r = await runClaude(claudeBin, [
+      const casesDir = path.join(repoRoot, 'drafts', 'cases')
+      const hasNewDraft = () => listJson(casesDir).some((s) => !seenCases.includes(s))
+      // 실패하면 한 번 더(v71fi 2번). 초안 파일이 이미 났으면 다시 돌지 않는다 — 같은 브랜드를 두 번 만든다.
+      const { r, reasons, waitedMs } = await runWithRetry(() => runClaude(claudeBin, [
         '-p',
         '--output-format', 'json',
         '--allowedTools', AGENT_TOOLS['sa-cmo-researcher'],
         '--permission-mode', 'acceptEdits',
         '--max-turns', '60',
         '--model', 'claude-sonnet-5-5', // 2026-09-30 Sonnet 5.5 고정(CLI 기본값에 맡기지 않는다)
-      ], { cwd: repoRoot, env: agentEnv, timeoutMs: 15 * 60_000, input: prompt })
+      ], { cwd: repoRoot, env: agentEnv, timeoutMs: 15 * 60_000, input: prompt }), { log: say, maxWaitMs: waitBudgetMs, shouldRetry: () => !hasNewDraft() && Date.now() - researchStarted < 25 * 60_000 })
+      waitBudgetMs -= waitedMs
 
-      if (r.exitCode === 0) done++
-      else failures.push(`${item.brand_name}: exit ${r.exitCode}${r.timedOut ? '(timeout)' : ''} ${tail(r.stderr, 200)}`)
+      // 12/27 실측: 초안을 다 쓰고 exit 1 로 끝나 '실패'로 찍혔지만 적립은 됐다. 산출물이 있으면 성공으로 세고 사유는 남긴다.
+      if (claudeOk(r) || hasNewDraft()) done++
+      if (reasons.length) failures.push(`${item.brand_name}: ${reasons.join(' / ')}`)
 
       // 이 항목이 만든 것만 차분으로 집는다. exit != 0 이어도 파일은 남았을 수
       // 있으니 성공 여부와 무관하게 본다 — 있으면 다음 스텝이 적립을 시도하고,
@@ -451,7 +460,7 @@ async function main() {
       seenCases = afterCases
     }
     newSlugs = listJson(path.join(repoRoot, 'drafts', 'cases')).filter((s) => !beforeCases.includes(s))
-    if (done === 0 && failures.length) return { status: 'failed', counts: { attempted: claimed.length, new_drafts: 0 }, detail: { error: failures.join(' | '), voc_export: vocExport } }
+    if (done === 0 && failures.length) return { status: 'failed', counts: { attempted: claimed.length, new_drafts: newSlugs.length }, detail: { error: failures.join(' | '), voc_export: vocExport } }
     return { status: 'ok', counts: { attempted: claimed.length, agent_ok: done, new_drafts: newSlugs.length }, detail: { failures, slugs: newSlugs, voc_export: vocExport } }
   })
 

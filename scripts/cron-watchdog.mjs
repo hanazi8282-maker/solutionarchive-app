@@ -50,19 +50,28 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // 09:33Z 슬롯 → 15:56~16:39Z). 슬롯 간격(6h)보다 지연이 길어서 "다음 슬롯까지" 창으로는 s2 가 매일 미발화로 뜬다.
 // 그래서 이 파일은 창을 slot+유예로 잡고, 실행을 슬롯 순서대로 하나씩 짝짓는다(judgeRuns claimed) —
 // 겹치는 창에서 s3 실행이 s2 미발화를 메우지 못하게(건수가 모자라면 반드시 한 슬롯이 미발화로 뜬다).
-export const GRACE_OVERRIDE_MS = { 'nightly-extract.yml': 10 * 60 * 60 * 1000 }
+export const GRACE_OVERRIDE_MS = { 'nightly-extract.yml': 12 * 60 * 60 * 1000 }
 // nightly-review-collect(v30 §2): cron 이 6줄(간격 3~4시간)이 되면 "다음 슬롯까지" 창이 17:37 슬롯 기준 12h → 3h10m 로 줄어
 // 실측 2h45m(위 GRACE 주석)·평소 1~3h 지연에서 오탐 미발화가 나고, 늦은 17:37 실행이 20:47 창으로 잡힌다. extract 와 같은 짝짓기로.
 // 같은 객체 리터럴 줄을 다른 PR(#448 nightly-relevance)도 고치므로 충돌을 피하려고 별도 줄로 더한다.
-GRACE_OVERRIDE_MS['nightly-review-collect.yml'] = 10 * 60 * 60 * 1000
+GRACE_OVERRIDE_MS['nightly-review-collect.yml'] = 12 * 60 * 60 * 1000
 // nightly-relevance 도 같다(v30 §5 재시도 크론 r1 02:03Z · r2 06:03Z 추가): 슬롯 간격이 4~7시간이라 "다음 슬롯까지" 창이면
 // r1 이 4시간 넘게 늦게 뜨는 날 r1 미발화 + r2 창에 r1 실행이 끼는 오경보가 난다. 정규 실행 실측 지연은 2.7~4.7시간.
-GRACE_OVERRIDE_MS['nightly-relevance.yml'] = 10 * 60 * 60 * 1000
+GRACE_OVERRIDE_MS['nightly-relevance.yml'] = 12 * 60 * 60 * 1000
 export const graceFor = (file) => GRACE_OVERRIDE_MS[file] ?? GRACE_MS
 /** 시간 칸이 * 인 자주-도는 크론(분 칸이 쉼표로 나열된 2개 이상 — "0 * * * *" 같은 매시 정각 크론은 해당 안 함). 일일 슬롯 감시에서 뺀다. */
 export const FREQUENT_CRON = /^\d+(,\d+)+ \* \* \* \*$/
 const SELF = 'cron-watchdog.yml'
 
+/** 리포 변수로 일부러 꺼 둔 워크플로(job 이 skipped 로 끝난다). 변수가 'true' 가 되면 다시 감시한다(v71fi 3번). */
+export const GATED = {
+  'source-discover.yml': 'COMMUNITY_FINGERPRINT_ENABLED',
+  'product-discover-v2.yml': 'PRODUCT_DISCOVER_V2_ENABLED',
+}
+
+// Actions 스케줄은 3~11시간 늦게 뜨고 성공하기도 한다(12/28 실측: 09:33 슬롯 → 20:15).
+// 하루 1슬롯 크론: 아직 안 뜬 슬롯이 PENDING_MAX 안이면 '지연'으로 두고, 다음 감시가 직전 슬롯을 다시 본다(누락이 숨지 않게).
+export const PENDING_MAX_MS = 12 * 60 * 60 * 1000
 /** 워크플로 폴더 → [{ file, crons }]. schedule 이 있는 것만(주석 처리된 cron 은 제외), 감시 자신은 뺀다. */
 export function scheduledWorkflows(dir) {
   return fs.readdirSync(dir)
@@ -231,25 +240,39 @@ export async function runWatchdog({
     // 시간 칸이 * 인 자주-도는 크론(relevance-resume.yml '17,47 * * * *')은 매번 스스로 "할 일 없음"으로 끝나는 게 정상이라 일일 슬롯 감시 대상이 아니다.
     const crons = allCrons.filter((c) => !FREQUENT_CRON.test(c.trim()))
     if (!crons.length) continue
+    if (GATED[file] && env[GATED[file]] !== 'true') { log(`· ${file}: ${GATED[file]} 가 꺼져 있다 — 감시 제외`); continue }
     const grace = graceFor(file)
     const claimed = file in GRACE_OVERRIDE_MS ? new Set() : null
     // claimed 짝짓기는 슬롯 오름차순이어야 한다. 판정 불가(null) 크론은 순서와 무관하다.
     const ordered = crons.map((cron) => ({ cron, slot: lastSlot(cron, now, grace) }))
       .sort((a, b) => (a.slot?.getTime() ?? 0) - (b.slot?.getTime() ?? 0))
+    const single = crons.length === 1
     for (const { cron, slot } of ordered) {
       if (!slot) { problems.push(`${file}: 일일 크론이 아닌 '${cron}' — 감시 확인 불가`); continue }
       log(`· ${file} ${cron} → 판정 슬롯 ${slot.toISOString().slice(0, 16).replace('T', ' ')} UTC`)
       if (!repo || !env.GITHUB_TOKEN) { problems.push(`${file}: 실행 이력 확인 불가 — GITHUB_REPOSITORY/GITHUB_TOKEN 없음`); continue }
-      const since = new Date(slot.getTime() - 60_000).toISOString()
-      const url = `https://api.github.com/repos/${repo}/actions/workflows/${file}/runs?event=schedule&per_page=20&created=${encodeURIComponent(`>=${since}`)}`
+      const since = new Date(slot.getTime() - (single ? DAY_MS : 0) - 60_000).toISOString()
+      const url = `https://api.github.com/repos/${repo}/actions/workflows/${file}/runs?event=schedule&per_page=50&created=${encodeURIComponent(`>=${since}`)}`
       try {
         const res = await fetchImpl(url, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json' } })
         const body = await res.json().catch(() => null)
         if (!res.ok || !Array.isArray(body?.workflow_runs)) { problems.push(`${file}: 실행 이력 조회 실패(HTTP ${res.status}) — 확인 불가`); continue }
         const until = claimed ? slot.getTime() + grace : nextSlotAfter(crons, slot)
         const j = judgeRuns(file, slot, body.workflow_runs, until, { grace, claimed })
+        if (single) {
+          // 직전 슬롯 재판정: 어제 감시 때 아직 안 떴던 것. 어제 감시 뒤에 뜬 실패, 또는 끝내 안 뜬 것만 올린다(중복 경보 방지).
+          const prev = new Date(slot.getTime() - DAY_MS)
+          const p = judgeRuns(file, prev, body.workflow_runs, slot.getTime(), { grace })
+          const landedPrev = p?.missing ? workflowLandedAt(file, { git }) : null
+          const fresh = body.workflow_runs.some((r) => Date.parse(r.created_at) > now.getTime() - DAY_MS && Date.parse(r.created_at) >= prev.getTime() && Date.parse(r.created_at) < slot.getTime())
+          if (p && !p.missing && fresh) problems.push(p.line)
+          if (p?.missing && body.workflow_runs.some((r) => Date.parse(r.created_at) >= slot.getTime() - 60_000) && now.getTime() - prev.getTime() < DAY_MS + PENDING_MAX_MS && landedPrev.at && landedPrev.at.getTime() <= prev.getTime()) problems.push(p.line)
+        }
+        const first = body.workflow_runs.filter((r) => Date.parse(r.created_at) >= slot.getTime() - 60_000).map((r) => Date.parse(r.created_at)).sort((a, b) => a - b)[0]
+        if (first - slot.getTime() > GRACE_MS) log(`· 지연: ${file} ${cron} 실행이 ${((first - slot.getTime()) / 3600_000).toFixed(1)}시간 늦게 떴다`)
         if (!j) continue
         if (!j.missing) { problems.push(j.line); continue }
+        if (single && now.getTime() - slot.getTime() < PENDING_MAX_MS && body.workflow_runs.some((r) => Date.parse(r.created_at) < slot.getTime() - 60_000)) { log(`· 지연: ${file} ${cron} 실행이 아직 안 떴다 — 다음 감시가 다시 본다`); continue }
         // 미발화로 보일 때만 도입 시각을 본다 — 실행이 있으면 물어볼 것도 없다.
         const landed = workflowLandedAt(file, { git })
         if (landed.unknown) { problems.push(`${j.line} · 도입 시각 확인 불가(${landed.unknown}) — 미발화인지 판단 못 함`); continue }

@@ -65,7 +65,7 @@ ok('판정 — 24h 지난 실행은 다음 슬롯 것 = 이 슬롯은 미발화'
 }
 
 // nightly-extract 유예 12시간 + 순서 짝짓기 (2026-10-01·02 실측: 4~7시간 늦게 떠서 성공).
-ok('유예 — nightly-extract·nightly-review-collect·nightly-relevance (+bottleneck-watch)만 12시간', graceFor('nightly-extract.yml') === 12 * 3600_000 && graceFor('nightly-relevance.yml') === 12 * 3600_000 && graceFor('daily-cmo-loop.yml') === GRACE_MS && Object.keys(GRACE_OVERRIDE_MS).length === 4, JSON.stringify(GRACE_OVERRIDE_MS))
+ok('유예 — nightly-extract·nightly-review-collect·nightly-relevance 만 12시간', graceFor('nightly-extract.yml') === 12 * 3600_000 && graceFor('nightly-relevance.yml') === 12 * 3600_000 && graceFor('daily-cmo-loop.yml') === GRACE_MS && Object.keys(GRACE_OVERRIDE_MS).length === 3, JSON.stringify(GRACE_OVERRIDE_MS))
 ok('유예 — 문구에 파일별 시간', judgeRuns('nightly-extract.yml', slot, [], undefined, { grace: graceFor('nightly-extract.yml') })?.line.includes('12시간 넘게 지연'))
 {
   const ex = "on:\n  schedule:\n    - cron: '33 18 * * *'\n    - cron: '33 3 * * *'\n    - cron: '33 9 * * *'\n"

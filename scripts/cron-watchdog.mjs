@@ -58,8 +58,6 @@ GRACE_OVERRIDE_MS['nightly-review-collect.yml'] = 12 * 60 * 60 * 1000
 // nightly-relevance 도 같다(v30 §5 재시도 크론 r1 02:03Z · r2 06:03Z 추가): 슬롯 간격이 4~7시간이라 "다음 슬롯까지" 창이면
 // r1 이 4시간 넘게 늦게 뜨는 날 r1 미발화 + r2 창에 r1 실행이 끼는 오경보가 난다. 정규 실행 실측 지연은 2.7~4.7시간.
 GRACE_OVERRIDE_MS['nightly-relevance.yml'] = 12 * 60 * 60 * 1000
-// bottleneck-watch(하루 4회)는 8시간 늦게 뜨는 날이 있어 같은 짝짓기로 본다. 한 번 빠진 것은 안 보일 수 있고, 멈추면 보인다.
-GRACE_OVERRIDE_MS['bottleneck-watch.yml'] = 12 * 60 * 60 * 1000
 export const graceFor = (file) => GRACE_OVERRIDE_MS[file] ?? GRACE_MS
 /** 시간 칸이 * 인 자주-도는 크론(분 칸이 쉼표로 나열된 2개 이상 — "0 * * * *" 같은 매시 정각 크론은 해당 안 함). 일일 슬롯 감시에서 뺀다. */
 export const FREQUENT_CRON = /^\d+(,\d+)+ \* \* \* \*$/

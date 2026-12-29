@@ -100,7 +100,8 @@ jobs:
         if: steps.bot.outputs.token != ''
         env:
           BOT_TOKEN: ${{ steps.bot.outputs.token }}
-        run: git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$BOT_TOKEN" | base64 -w0)"
+        run: |
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$BOT_TOKEN" | base64 -w0)"
 
       # 루프를 돌리기 전에 로컬 검사부터 통과시킨다. 화이트리스트·게이트·상태기록이
       # 깨진 채로 무인 루프를 돌리면 그날 밤 산출물을 아무도 믿을 수 없다.

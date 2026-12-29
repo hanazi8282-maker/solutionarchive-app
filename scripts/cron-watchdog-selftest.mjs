@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const { lastSlot, judgeRuns, nextSlotAfter, scheduledWorkflows, runWatchdog, workflowLandedAt, pushWithoutBotToken, GRACE_MS, GRACE_OVERRIDE_MS, graceFor, FREQUENT_CRON } = await import('./cron-watchdog.mjs')
+const { lastSlot, judgeRuns, nextSlotAfter, scheduledWorkflows, runWatchdog, workflowLandedAt, pushWithoutBotToken, judgeDelay, GATED, GRACE_MS, GRACE_OVERRIDE_MS, graceFor, FREQUENT_CRON } = await import('./cron-watchdog.mjs')
 const { tokenExpiryAlert } = await import('../lib/threads/token.ts')
 
 let passed = 0
@@ -40,6 +40,17 @@ ok('slot — 주간 크론은 확인 불가(null)', lastSlot('0 19 * * 0', NOW) 
 // ── 2) 실행 판정 ───────────────────────────────────────────────
 const slot = new Date('2026-09-15T20:17:00Z')
 const run = (over) => ({ created_at: '2026-09-15T20:19:00Z', status: 'completed', conclusion: 'success', html_url: 'https://gh/run/1', ...over })
+{ // v71fi 3번 — 지연 판정
+  const at = (h) => new Date(slot.getTime() + h * 3600_000)
+  const r = (h, id = h) => run({ id, created_at: at(h).toISOString() })
+  const until = slot.getTime() + 10 * 3600_000
+  ok('지연 — 창 밖 11h 실행은 그 슬롯의 지각', judgeDelay(slot, [r(11)], until, at(20))?.late?.id === 11)
+  ok('지연 — 직전까지 돌던 크론이 아직 안 떴으면 대기', judgeDelay(slot, [r(-24)], until, at(11))?.pending === true)
+  ok('지연 — 12h 넘게 안 뜨면 미발화', judgeDelay(slot, [r(-24)], until, at(13)) === null)
+  ok('지연 — 살아 있던 증거가 없으면 미발화', judgeDelay(slot, [], until, at(6)) === null)
+  ok('지연 — 다음 날 실행은 지각이 아니다', judgeDelay(slot, [r(24)], until, at(25)) === null)
+  ok('꺼 둔 워크플로 2개', Object.keys(GATED).join() === 'source-discover.yml,product-discover-v2.yml')
+}
 ok('판정 — 성공', judgeRuns('a.yml', slot, [run()]) === null)
 ok('판정 — 실행 없음 = 미발화', judgeRuns('a.yml', slot, [])?.missing === true)
 ok('판정 — 어제 실행만 있으면 미발화', judgeRuns('a.yml', slot, [run({ created_at: '2026-09-14T20:20:00Z' })])?.line.includes('미발화'))
@@ -92,7 +103,9 @@ ok('유예 — 문구에 파일별 시간', judgeRuns('nightly-extract.yml', slo
   e = await run([real[0], r(4, '2026-10-02T09:40:00Z')])
   ok('extract s2 미발화 + s3 정시 — 건수 모자람은 반드시 1건으로 뜬다', e.problems.length === 1, JSON.stringify(e.problems))
   e = await run([real[0], r(2, '2026-10-02T13:34:00Z'), real[2]])
-  ok('extract s2 10h 넘게 지연 — 경보', e.problems.some((p) => p.includes('2026-10-02 03:33')), JSON.stringify(e.problems))
+  ok('extract s2 10h 넘게 늦게 뜨고 성공 — 지연(경보 아님)', e.code === 0, JSON.stringify(e.problems))
+  e = await run([real[0], { ...r(2, '2026-10-02T13:34:00Z'), conclusion: 'failure' }, real[2]])
+  ok('extract s2 늦게 뜨고 실패 — 경보', e.problems.length === 1 && e.problems[0].includes('지연'), JSON.stringify(e.problems))
   fs.rmSync(dir, { recursive: true, force: true })
 }
 // nightly-relevance — v30 §5 재시도 크론(r1 02:03Z · r2 06:03Z). 정규 19:03Z 실측 지연 2.7~4.7h, r1 이 4시간 넘게 늦어도 오경보 없이.
@@ -181,7 +194,7 @@ async function scenario({ runs = [runA()], ghStatus = 200, tokenRows = [tok(30)]
 let s = await scenario({})
 ok('통합 정상 — exit 0', s.code === 0, JSON.stringify(s.problems))
 ok('통합 정상 — Notion 행 안 씀', s.records.length === 0)
-ok('통합 — GitHub 조회는 schedule 이벤트·예정 시각 이후', s.urls[0].includes('/actions/workflows/a.yml/runs?event=schedule') && s.urls[0].includes(encodeURIComponent('>=2026-09-15T12:16:00.000Z')), s.urls[0])
+ok('통합 — GitHub 조회는 schedule 이벤트·예정 시각 이후', s.urls[0].includes('/actions/workflows/a.yml/runs?event=schedule') && s.urls[0].includes(encodeURIComponent('>=2026-09-14T06:17:00.000Z')), s.urls[0])
 ok('통합 — access_token 을 조회하지 않는다', s.urls.some((u) => u.includes('api_tokens')) && !s.urls.some((u) => u.includes('access_token')))
 ok('통합 정상 — 실행이 있으면 도입 시각을 캐지 않는다', s.vcs.calls.length === 0, JSON.stringify(s.vcs.calls))
 ok('통합 — 판정 슬롯을 로그에 남긴다', s.logs.some((l) => l.includes('판정 슬롯 2026-09-15 12:17 UTC')), JSON.stringify(s.logs))

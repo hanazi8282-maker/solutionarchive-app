@@ -44,6 +44,7 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { resolveClaudeBinary, runClaude } from '../lib/insight/claude-cli.ts'
+import { runWithRetry } from '../lib/insight/claude-retry.mjs'
 import {
   ACTIVE_KINDS,
   MAX_VOC_HITS,
@@ -372,12 +373,13 @@ async function propose(kind, count, known, area = null) {
   const args = ['-p', '--output-format', 'json', '--max-turns', '4', '--tools', '']
   log(`후보 ${count}건 제안 요청 (kind=${kind}) — 프롬프트 ${Buffer.byteLength(prompt, 'utf8')}B / args: ${JSON.stringify(args)} / cwd=/tmp`)
 
-  const r = await runClaude(bin, args, {
+  // 10분 대기 + 실패하면 한 번 더. 한도면 풀린 뒤(최대 200분) 한 번 더(v71fi 3번 — 12/17·12/24 는 5분 타임아웃).
+  const { r } = await runWithRetry(() => runClaude(bin, args, {
     // ⚠️ DB 자격증명을 자식에게 주지 않는다(CLAUDE.md §10.1). 이름만 받으면 된다.
     env: { CLAUDE_CODE_OAUTH_TOKEN: process.env.CLAUDE_CODE_OAUTH_TOKEN },
-    timeoutMs: 5 * 60_000,
+    timeoutMs: 10 * 60_000,
     input: prompt,
-  })
+  }), { log, maxWaitMs: 200 * 60_000 })
 
   // 실패했는데 왜 실패했는지 못 적으면 다음 사람이 같은 자리에서 또 막힌다(§7.1).
   // 값이 아니라 **키 이름만** 찍는다 — 토큰을 로그에 흘리지 않는다.

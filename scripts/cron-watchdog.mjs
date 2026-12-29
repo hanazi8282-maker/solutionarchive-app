@@ -63,6 +63,28 @@ export const graceFor = (file) => GRACE_OVERRIDE_MS[file] ?? GRACE_MS
 export const FREQUENT_CRON = /^\d+(,\d+)+ \* \* \* \*$/
 const SELF = 'cron-watchdog.yml'
 
+/** 리포 변수로 일부러 꺼 둔 워크플로(job 이 skipped 로 끝난다). 변수가 'true' 가 되면 다시 감시한다(v71fi 3번). */
+export const GATED = {
+  'source-discover.yml': 'COMMUNITY_FINGERPRINT_ENABLED',
+  'product-discover-v2.yml': 'PRODUCT_DISCOVER_V2_ENABLED',
+}
+
+// Actions 스케줄은 3~11시간 늦게 뜨고 성공하기도 한다(12/28 실측: 09:33 슬롯 → 20:15). 늦게 뜬 실행은 '지연'이지 미발화가 아니다.
+export const LATE_MAX_MS = 18 * 60 * 60 * 1000 // 이 안에 뜬 실행은 그 슬롯의 지각 실행으로 본다
+export const PENDING_MAX_MS = 12 * 60 * 60 * 1000 // 아직 안 떴어도 이만큼까지는, 직전까지 살아 있던 크론이면 '지연'
+const ALIVE_MS = 30 * 60 * 60 * 1000
+
+/** 창 안에 실행이 없는 슬롯 → { late: run } 늦게 뜬 실행 / { pending: true } 아직 대기 / null 미발화. */
+export function judgeDelay(slot, runs, until, now, claimed = null) {
+  const at = (r) => Date.parse(r.created_at)
+  const late = runs
+    .filter((r) => at(r) >= until && at(r) < slot.getTime() + LATE_MAX_MS && !claimed?.has(r.id))
+    .sort((a, b) => at(a) - at(b))[0]
+  if (late) return { late }
+  const alive = runs.some((r) => at(r) < slot.getTime() - 60_000 && at(r) >= slot.getTime() - ALIVE_MS)
+  return alive && now.getTime() - slot.getTime() < PENDING_MAX_MS ? { pending: true } : null
+}
+
 /** 워크플로 폴더 → [{ file, crons }]. schedule 이 있는 것만(주석 처리된 cron 은 제외), 감시 자신은 뺀다. */
 export function scheduledWorkflows(dir) {
   return fs.readdirSync(dir)
@@ -231,6 +253,7 @@ export async function runWatchdog({
     // 시간 칸이 * 인 자주-도는 크론(relevance-resume.yml '17,47 * * * *')은 매번 스스로 "할 일 없음"으로 끝나는 게 정상이라 일일 슬롯 감시 대상이 아니다.
     const crons = allCrons.filter((c) => !FREQUENT_CRON.test(c.trim()))
     if (!crons.length) continue
+    if (GATED[file] && env[GATED[file]] !== 'true') { log(`· ${file}: ${GATED[file]} 가 꺼져 있다 — 감시 제외`); continue }
     const grace = graceFor(file)
     const claimed = file in GRACE_OVERRIDE_MS ? new Set() : null
     // claimed 짝짓기는 슬롯 오름차순이어야 한다. 판정 불가(null) 크론은 순서와 무관하다.
@@ -240,8 +263,8 @@ export async function runWatchdog({
       if (!slot) { problems.push(`${file}: 일일 크론이 아닌 '${cron}' — 감시 확인 불가`); continue }
       log(`· ${file} ${cron} → 판정 슬롯 ${slot.toISOString().slice(0, 16).replace('T', ' ')} UTC`)
       if (!repo || !env.GITHUB_TOKEN) { problems.push(`${file}: 실행 이력 확인 불가 — GITHUB_REPOSITORY/GITHUB_TOKEN 없음`); continue }
-      const since = new Date(slot.getTime() - 60_000).toISOString()
-      const url = `https://api.github.com/repos/${repo}/actions/workflows/${file}/runs?event=schedule&per_page=20&created=${encodeURIComponent(`>=${since}`)}`
+      const since = new Date(slot.getTime() - ALIVE_MS).toISOString()
+      const url = `https://api.github.com/repos/${repo}/actions/workflows/${file}/runs?event=schedule&per_page=50&created=${encodeURIComponent(`>=${since}`)}`
       try {
         const res = await fetchImpl(url, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json' } })
         const body = await res.json().catch(() => null)
@@ -250,6 +273,16 @@ export async function runWatchdog({
         const j = judgeRuns(file, slot, body.workflow_runs, until, { grace, claimed })
         if (!j) continue
         if (!j.missing) { problems.push(j.line); continue }
+        const d = judgeDelay(slot, body.workflow_runs, until, now, claimed)
+        const hhmm = `${slot.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+        if (d?.pending) { log(`· 지연: ${file} ${hhmm} 실행이 아직 안 떴다(직전까지는 돌았다) — 실패로 세지 않는다`); continue }
+        if (d?.late) {
+          claimed?.add(d.late.id)
+          const hours = ((Date.parse(d.late.created_at) - slot.getTime()) / 3600_000).toFixed(1)
+          if (d.late.status === 'completed' && d.late.conclusion !== 'success') problems.push(`${file}: ${hhmm} 지연 ${hours}시간 뒤 실행 ${d.late.conclusion} ${d.late.html_url ?? ''}`.trim())
+          else log(`· 지연: ${file} ${hhmm} 실행이 ${hours}시간 늦게 떴다`)
+          continue
+        }
         // 미발화로 보일 때만 도입 시각을 본다 — 실행이 있으면 물어볼 것도 없다.
         const landed = workflowLandedAt(file, { git })
         if (landed.unknown) { problems.push(`${j.line} · 도입 시각 확인 불가(${landed.unknown}) — 미발화인지 판단 못 함`); continue }

@@ -52,8 +52,8 @@ permissions:
 jobs:
   discover:
     runs-on: ubuntu-latest
-    # LLM 1회(최대 5분) + 후보당 프로브 1건 + 다나와 Crawl-delay 10초. 여유 포함.
-    timeout-minutes: 20
+    # LLM 최대 2회(각 10분) + 한도 풀림 대기(최대 200분) + 후보당 프로브·다나와 Crawl-delay.
+    timeout-minutes: 260
 
     steps:
       - uses: actions/checkout@v4

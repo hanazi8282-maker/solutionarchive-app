@@ -57,7 +57,8 @@ jobs:
   loop:
     runs-on: ubuntu-latest
     # 조사 직렬 15분/건 × 6건 + 초안. (남헌 2026-09-23 확정 — 4건/일로 올리면 조사 스텝 하나가 90분을 다 쓴다)
-    timeout-minutes: 240
+    # 조사 재시도·한도 풀림 대기(최대 180분) 여유(v71fi).
+    timeout-minutes: 330
 
     steps:
       # 무인 push 용 전용 GitHub App 설치 토큰(남헌 2026-09-25 B안). 기본 GITHUB_TOKEN(Actions 앱)은 룰셋 bypass 주체가
@@ -88,7 +89,7 @@ jobs:
       # 바이너리를 집어오고 재현 불가능한 실패가 된다.
       - name: Install Claude Code CLI
         run: |
-          npm i -g @anthropic-ai/claude-code@2.1.251
+          npm i -g @anthropic-ai/claude-code@2.1.358  # 2.1.251 은 claude-sonnet-5-5 를 모른다(v71fi)
           echo "CLAUDE_CLI_PATH=$(which claude)" >> "$GITHUB_ENV"
           claude --version
 
@@ -139,5 +140,5 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-# 실패해도 재시도하지 않는다. 전 단계가 멱등이라 다음 밤이 같은 일을 다시 한다.
-# 붙잡고 재시도하면 같은 브랜드를 두 번 조사하거나 같은 초안을 두 번 스테이징한다.
+# 루프 전체는 재시도하지 않는다(전 단계 멱등 — 다음 밤이 같은 일을 한다).
+# 예외: research 의 claude 호출만 스크립트 안에서 한 번 더 돈다(scripts/cmo-daily.mjs, 초안이 없을 때만).

@@ -308,6 +308,7 @@ jobs:
       # 발행 게이트 CG-1/CG-2 의 유일한 테스트(case-pipeline)가 여기 처음 들어간다.
       # 발굴 게이트(감사 2-2) — 전에는 nightly-discovery 에서만 돌아 회귀가 머지 뒤 첫 밤에야 드러났다.
       - run: node scripts/discovery-selftest.mjs
+      - run: node scripts/claude-retry-selftest.mjs
       # 제품 사전 → review_targets 투입(v23 2) — 가짜 DB 로 멱등·소스 가드·잘못된 ref·사전 ①⑦ 계획 수치.
       - run: node scripts/dictionary-targets-selftest.mjs
       # 제품·회사 이름 후보 표(v48 §2-B) — 규칙 추출·정규화·사전 대조·소스별 임계·기각 대장, 가짜 DB → 표 경계, 쓰기 SQL 0 정적 검사.

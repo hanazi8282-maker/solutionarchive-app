@@ -120,7 +120,7 @@ jobs:
           node $S/store.mjs status
 
   plan:
-    if: inputs.diag != '1' && inputs.diag != '2'
+    if: inputs.diag != '1' && inputs.diag != '2' && inputs.probe != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:

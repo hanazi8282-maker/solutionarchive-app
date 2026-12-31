@@ -1,0 +1,89 @@
+{
+  "slug": "frobocode-b2c-narrative-course-built-before-demand-two-technical-founders-pre-launch-no-traction-shutdown",
+  "brand_name": "Frobocode",
+  "market": "소프트웨어 · 초보자용 웹개발 인터랙티브 온라인 강의(소비자 대상)",
+  "geo": null,
+  "business_model": "OTHER",
+  "buyer_type": "B2C",
+  "purchase_frequency": "ONE_OFF",
+  "price_band": null,
+  "bottleneck": "DISTRIBUTION",
+  "reader_problem": "NO_FIRST_CUSTOMER",
+  "outcome_status": "shutdown",
+  "period_start": null,
+  "period_end": "2023-02-01",
+  "summary": "개발자 Fabian Dietrich 가 같은 기술 성향의 공동창업자와 만든, 선택지를 고르며 읽는 이야기형 웹개발 입문 강의. Y Combinator 에서 떨어진 뒤 퇴사하고 전업으로 매달렸고, 사전 출시(pre-launch)에서 반응이 없어 접었다. 고품질 강의를 다 만들어야 수요를 확인할 수 있는 구조였고, 수익 모델은 뒤로 미뤘다. 매출·사용자 수는 글에 없다(확인 불가). 게시일 외 사건 날짜도 확인 불가. 소비자 대상 강의 상품이라 구독형 SaaS 와는 거리가 있다.",
+  "tags": ["postmortem", "b2c", "edtech", "two-founders", "build-before-validate", "no-business-model", "bootstrapped"],
+  "researched_by": "claude-code",
+  "moves": [
+    {
+      "lever": "PRODUCT_FEATURE",
+      "claim": "이야기·그림·인벤토리까지 갖춘 고품질 강의를 먼저 만들기로 했다. 강의가 있어야 손님이 오는데 강의를 만드는 데 오래 걸려, 그동안 수요를 확인할 수 없는 구조가 됐다. 사전 출시에서도 가입·유료 전환으로 이어지는 반응이 없었다. 창업자는 이를 '손님은 강의 없이는 오지 않는데 강의 만들기는 오래 걸린다'는 닭과 달걀 문제로 진단했다",
+      "transfer_note": "만들기로 한 상품의 맨 앞 10분짜리(또는 한 화면짜리) 조각만 먼저 만들어라. 그걸 모르는 사람 5명에게 보여 주고, 다음 조각을 보고 싶다는 사람이 몇 명인지 오늘 적기 시작해라.",
+      "preconditions": "전부 완성하기 전에 일부만 떼어 보여 줄 수 있는 상품이어야 한다. 이야기처럼 전체가 이어져야 의미가 있는 상품이면 조각 하나로 반응을 읽기 어렵다. 보여 줄 모르는 사람 5명을 찾을 방법이 있는지는 글에서 확인할 수 없다.",
+      "outcome_direction": "negative",
+      "metric_name": null,
+      "metric_before": null,
+      "metric_after": null,
+      "metric_unit": null,
+      "observed_period_start": null,
+      "observed_period_end": "2023-02-01",
+      "voc_inputs": []
+    },
+    {
+      "lever": "PRICING",
+      "claim": "수익 모델을 정하지 않은 채 제품부터 만들었다. 창업자는 '수익 모델은 나중에 생각할 일이 아니다'라고 되짚었고, 온라인 강의는 품질을 늘리기 어려워 사업보다 출판에 가까워졌다고 진단했다. 다음엔 기업용 소프트웨어 구독 같은 단순한 모델을 권한다고 했다",
+      "transfer_note": "만들고 있는 것을 누가, 얼마를, 몇 번 내고 사는지 한 줄로 오늘 적어라. 한 줄이 안 써지면 만들기를 멈추고 비슷한 상품을 파는 곳 3곳의 가격표를 찾아 옮겨 적어라.",
+      "preconditions": "만드는 중이거나 만들 계획인 상품이 하나 있어야 한다. 소비자 대상 상품이면 '얼마를 내겠다'는 말을 모르는 사람에게서 받기 어렵다는 점을 감안해야 한다.",
+      "outcome_direction": "negative",
+      "metric_name": null,
+      "metric_before": null,
+      "metric_after": null,
+      "metric_unit": null,
+      "observed_period_start": null,
+      "observed_period_end": "2023-02-01",
+      "voc_inputs": []
+    }
+  ],
+  "evidence": [
+    {
+      "move": 0,
+      "url": "https://www.fabiandietrich.com/blog/lessons-learned-second-failed-startup.html",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": "2023-02-01",
+      "snippet": "사전 출시에서 반응이 없었고, 전체 강의를 먼저 만든 탓에 수요 확인이 늦었다는 창업자 진단(요약 열람, 수치 없음).",
+      "supports_claim": "사전 출시에서 반응이 없었고 강의를 다 만들어야 수요를 볼 수 있는 구조였다",
+      "supports_metric": false,
+      "observation_key": "dietrich-postmortem-2023-02-01-build-before-demand"
+    },
+    {
+      "move": 1,
+      "url": "https://www.fabiandietrich.com/blog/lessons-learned-second-failed-startup.html",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": "2023-02-01",
+      "snippet": "coming up with a viable business model should never be an afterthought",
+      "supports_claim": "수익 모델을 나중 일로 미뤘다고 창업자가 되짚었다",
+      "supports_metric": false,
+      "observation_key": "dietrich-postmortem-2023-02-01-business-model"
+    },
+    {
+      "move": null,
+      "url": "https://postmortem.io/shutdowns/frobocode--2023-02-01--lessons-learned-from-my-second-failed-startup/",
+      "source_tier": "tertiary",
+      "is_self_reported": false,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": "2023-02-01",
+      "snippet": "Frobocode: 입문자용 웹개발 강의 스타트업, YC 탈락, 사전 출시 후 무반응, 폐업. 위 창업자 글의 색인.",
+      "supports_claim": "폐업 사실의 색인(원문과 같은 관측)",
+      "supports_metric": false,
+      "observation_key": "dietrich-postmortem-2023-02-01-build-before-demand"
+    }
+  ]
+}

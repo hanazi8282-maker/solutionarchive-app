@@ -1,0 +1,62 @@
+{
+  "slug": "aware-linkedin-engagement-saas-unofficial-api-legal-email-30k-mrr-shutdown",
+  "brand_name": "Aware (LinkedIn engagement tool)",
+  "market": "SaaS · 1인/소규모 팀 소프트웨어",
+  "geo": "US",
+  "business_model": "SAAS",
+  "buyer_type": "B2B",
+  "purchase_frequency": "REPEAT",
+  "price_band": "LOW",
+  "bottleneck": "DISTRIBUTION",
+  "reader_problem": "MAKE_BUT_NO_MONEY",
+  "outcome_status": "shutdown",
+  "period_start": "2022-10-01",
+  "period_end": "2025-08-31",
+  "summary": "창업자가 LinkedIn 활동 관리 도구 Aware 를 월 3만 달러 매출 규모까지 키웠으나, LinkedIn 법무팀의 연락을 받고 싸우지 않기로 하며 접었다. 고객은 있었지만 제품 전체가 남의 플랫폼이 허락하는지에 달려 있었다. 창업자들은 같은 시기에 인수해 둔 다른 SaaS(ViewExport)로 전업했다.",
+  "tags": ["platform-dependency", "legal-takedown", "linkedin", "shutdown", "failure-quota"],
+  "researched_by": "claude-code",
+  "moves": [
+    {
+      "lever": "OPERATIONS",
+      "claim": "Aware 는 LinkedIn 위에서만 작동하는 도구로 월 3만 달러 매출까지 갔다. LinkedIn 이 법무팀을 보내자 창업자들은 맞서지 않기로 하고 닫았다. 창업자 본인 글에 따르면 싸우지 않기로 한 결정이었다. 제품의 핵심 기능이 플랫폼 약관이 허용하는 접근인지 확인하지 않고 매출을 키운 것이 원인 후보이다. 다만 '비공식 API 사용'이라는 구체 사유는 팟캐스트 소개문(2차)에만 있어 확인 불가다.",
+      "transfer_note": "내일 아침, 내 제품의 핵심 기능이 기대는 외부 서비스 1곳의 개발자 약관을 열어, 내 핵심 기능이 '허용·금지·모르겠음' 중 어디인지 한 줄로 적는다. '모르겠음'이면 공식 API 로 되는 범위만 남긴 축소판이 어떤 모습인지 메모한다.",
+      "preconditions": "외부 플랫폼 1곳에 제품 핵심이 기대고 있어야 옮길 수 있는 교훈이다. 플랫폼에 기대지 않는 제품이면 해당 없음. 약관을 읽는 것 외에 자본·인력 전제는 없음(확인함).",
+      "outcome_direction": "negative",
+      "metric_name": "월 반복 매출(MRR)",
+      "metric_before": 30000,
+      "metric_after": 0,
+      "metric_unit": "USD/월",
+      "observed_period_start": "2022-10-01",
+      "observed_period_end": "2025-08-31",
+      "voc_inputs": []
+    }
+  ],
+  "evidence": [
+    {
+      "move": 0,
+      "url": "https://frontier.wildfront.co/p/is-it-wise-to-build-saas-for-other",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": "2025-11-18",
+      "snippet": "Aware closed at $30k MRR; \"LinkedIn sent their legal team after us, and we decided not to fight them over it.\"",
+      "supports_claim": "월 3만 달러 MRR 에서 LinkedIn 법무팀 연락 후 싸우지 않고 닫음",
+      "observation_key": "aware-founders-account-linkedin-legal-30k-mrr",
+      "supports_metric": true
+    },
+    {
+      "move": 0,
+      "url": "https://trustmrr.com/startup/aware",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": null,
+      "snippet": "Status: exited Summer 2025; no active MRR; all-time revenue $427,703; founded Oct 2022 (Stripe-verified).",
+      "supports_claim": "2025년 여름 종료, 현재 MRR 없음, 2022년 10월 시작",
+      "observation_key": "aware-trustmrr-stripe-dashboard",
+      "supports_metric": false
+    }
+  ]
+}

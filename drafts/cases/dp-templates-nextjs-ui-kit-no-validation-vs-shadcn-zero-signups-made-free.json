@@ -1,0 +1,48 @@
+{
+  "slug": "dp-templates-nextjs-ui-kit-no-validation-vs-shadcn-zero-signups-made-free",
+  "brand_name": "DP's Templates (Emanuele Di Pietro)",
+  "market": "SaaS · 1인/소규모 팀 소프트웨어",
+  "geo": null,
+  "business_model": "SAAS",
+  "buyer_type": "B2B",
+  "purchase_frequency": "ONE_OFF",
+  "price_band": "LOW",
+  "bottleneck": "DISTRIBUTION",
+  "reader_problem": "NO_FIRST_CUSTOMER",
+  "outcome_status": "shutdown",
+  "period_start": null,
+  "period_end": "2026-01-29",
+  "summary": "개발자 1인이 Next.js 컴포넌트·랜딩 템플릿 묶음을 구매자와 한 번도 얘기하지 않고 몇 달 만들어 팔려 했으나, 무료 대안(shadcn/ui)이 이미 시장을 잡고 있어 유료 고객·가입·체험·피드백이 전부 0이었다. 창업자는 템플릿을 무료 공개로 돌리고 실패를 글로 남겼다.",
+  "tags": ["failure", "solo", "devtool", "no-validation", "free-alternative"],
+  "researched_by": "claude-code",
+  "moves": [
+    {
+      "lever": "PRODUCT_FEATURE",
+      "claim": "창업자는 잠재 고객과 한 번도 대화하지 않고 몇 달간 컴포넌트 40개 이상·랜딩 템플릿 4개 이상을 만든 뒤 트위터와 온라인 커뮤니티에 올렸다. 방문자는 거의 바로 떠났고 유료 고객·가입·체험·피드백이 모두 0이었다. 본인 진단: 이미 무료인 shadcn/ui가 지배하는 시장에서 바꿀 이유(차별점)를 만들지 못했고, '내가 멋있다고 생각한 것'을 만들었지 '사람들이 필요로 한 것'을 만들지 않았다. 이 무브(만들고 나서 판다)는 실패했다.",
+      "transfer_note": "다음 프로젝트를 만들기 전에, 살 만한 사람 10명에게 '지금은 이걸 어떻게 해결하나요, 돈을 내본 적 있나요'를 먼저 묻는다. 창업자가 글 끝에 직접 적어 둔 계획이다. 무료 대안이 있는 분야면 그 무료 도구가 못 풀어 주는 점을 한 줄로 적을 수 없을 때 만들기를 멈춘다.",
+      "preconditions": "사람 10명에게 연락할 수 있는 통로(트위터·커뮤니티 DM 등)가 필요하다. 확인한 결과 큰 돈·팀·기존 고객은 필요 없다.",
+      "outcome_direction": "negative",
+      "metric_name": null,
+      "metric_before": null,
+      "metric_after": null,
+      "metric_unit": null,
+      "observed_period_start": null,
+      "observed_period_end": "2026-01-29",
+      "voc_inputs": []
+    }
+  ],
+  "evidence": [
+    {
+      "move": 0,
+      "url": "https://www.emanueledipietro.com/blog/first-saas-failure-lessons",
+      "source_tier": "primary",
+      "is_self_reported": true,
+      "is_estimate": false,
+      "is_regulatory_filing": false,
+      "published_at": "2026-01-29",
+      "snippet": "창업자 본인 글: 구매자와 대화 없이 제작, 유료·가입·체험·피드백 0, shadcn/ui 지배 시장, 이후 템플릿 무료 공개.",
+      "supports_claim": "무검증 제작 후 출시, 무료 대안 시장에서 반응 0, 무료 공개로 전환",
+      "observation_key": "dp-templates-founder-postmortem-2026-01"
+    }
+  ]
+}

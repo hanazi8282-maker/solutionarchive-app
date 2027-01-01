@@ -771,3 +771,15 @@
 - 작성일: 2026-12-28
 
 > Because we failed to recognize we needed it when we had the power to build it easily.
+
+## HN 51109546
+
+- 판정: (미검토)
+- 매칭: `we shut down`
+- 원본: https://news.ycombinator.com/item?id=51109546
+- 검색 맥락: 자동 스윕 · 구문 9개 · 최근 7일 (Algolia search_by_date, 2026-12-29 UTC)
+- 스레드: Cybersecurity's Holiday from Hell
+- 작성자: apimade
+- 작성일: 2026-12-29
+
+> I am so thankful we shut down our public facing services. It's been a nice week! January's not going to be fun. https://www.abc.net.au/news/2026-12-23/asic-government-agenc...

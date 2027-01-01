@@ -1,4 +1,4 @@
-// GitHub 공개 이슈 어댑터 — REST Search API(`/search/issues`), **무토큰**. v71ad §5(d).
+// GitHub 공개 이슈 어댑터 — REST Search API(`/search/issues`). v71ad §5(d). GITHUB_SEARCH_TOKEN 이 있으면 인증(분당 30회), 없으면 무토큰(분당 10회).
 //
 // 왜 Search 인가(2026-10-17 실측, 우리 UA, 무토큰):
 //   GET /repos/<r>/issues?state=all&sort=created → 200 · 그런데 PR 이 섞여 온다. twentyhq/twenty 는 30건 중 **30건이 PR**(이슈 0),
@@ -24,7 +24,7 @@
 //
 // 약관/robots 라벨은 소스 행(review_sources)이 가진다. 어댑터는 판정하지 않는다.
 
-import type { ParseContext, ParseResult, ParsedReview, ReviewSourceAdapter, TargetState } from '../types.ts'
+import type { ParseContext, ParseResult, ParsedReview, ReviewRequest, ReviewSourceAdapter, TargetState } from '../types.ts'
 import { parseBoardRef } from '../types.ts'
 import { kstDate } from './velog.ts'
 
@@ -206,11 +206,14 @@ export const githubAdapter: ReviewSourceAdapter = {
   abortOnChallenge: true,
   isChallenge: (body: string) => !body.trimStart().startsWith('{'),
 
-  nextRequest(target: TargetState): { url: string } | null {
+  nextRequest(target: TargetState): ReviewRequest | null {
     const slug = parseBoardRef(target.productRef)
     const repo = slug ? REPOS[slug] : undefined
     if (!repo || !REPO_RE.test(repo)) return null
-    return { url: searchUrl(repo, decodeCursor(target.cursor).page ?? 1) }
+    const url = searchUrl(repo, decodeCursor(target.cursor).page ?? 1)
+    // 토큰이 있으면 헤더로만 싣는다(URL·로그에 넣지 않는다). 없으면 전처럼 무토큰.
+    const token = process.env.GITHUB_SEARCH_TOKEN
+    return token ? { url, init: { method: 'GET', headers: { authorization: `Bearer ${token}` } } } : { url }
   },
 
   parse(body: string, ctx: ParseContext): ParseResult {
